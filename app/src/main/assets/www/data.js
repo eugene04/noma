@@ -463,8 +463,8 @@ window.NOMA_DATA = (function () {
 
   const MEDIA = {
     "Mathematics": ["Counters", "Bottle tops", "Number charts", "Abacus", "Flash cards", "Rulers and metre rule", "Shape cut-outs", "Real or play money", "Clock face", "Bundles of sticks", "Measuring containers", "Scale", "Calculators", "Graph charts"],
-    "English Language": ["Flash cards", "Picture charts", "Story books", "Word cards", "Learner's Book", "Dictionary", "Sentence strips", "Newspapers", "Radio / audio recordings", "Realia"],
-    "Indigenous Language": ["Flash cards", "Picture charts", "Story books", "Syllable charts", "Realia", "Learner's Book", "Resource person", "Traditional artefacts"],
+    "English Language": ["Flash cards", "Pictures", "Story books", "Word cards", "Learner's Book", "Dictionary", "Sentence strips", "Newspapers", "Radio / audio recordings", "Realia"],
+    "Indigenous Language": ["Flash cards", "Pictures", "Story books", "Syllable charts", "Realia", "Learner's Book", "Resource person", "Traditional artefacts"],
     "Science and Technology": ["Specimens", "Charts", "Realia", "Magnifying glass", "Batteries, wires and bulbs", "Containers and water", "Local materials", "Models", "Thermometer", "Garden tools", "Computer / tablet"],
     "Social Science": ["Pictures", "Maps", "Charts", "Artefacts", "National Flag", "Resource person", "Newspapers", "Globe", "Videos", "Religious texts"],
     "Physical Education and Arts": ["Balls", "Whistle", "Cones and markers", "Skipping ropes", "Bean bags", "Hoops", "Crayons and paints", "Clay", "Musical instruments", "Costumes", "Audio player"]

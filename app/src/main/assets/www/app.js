@@ -225,7 +225,7 @@
     "Question and answer on the key points; homework given",
     "Learners say what they have learnt; teacher corrects misconceptions; written exercise"];
   function methodsText(sub, media, group, r, practice) {
-    const m = media[0] ? lc(media[0]) : "a chart";
+    const m = media[0] ? (/^(chart|map|copy|phone|video)/i.test(media[0]) ? "a " : "") + lc(media[0]) : "a chart";
     const intro = pick(practice ? PRACTICE_INTROS : INTROS, 1, r)[0].replace("{s}", lc(sub)).replace("{m}", m);
     return "Introduction: " + intro + "\nGroup work: " + group + "\nConclusion: " + pick(CONCLUSIONS, 1, r)[0];
   }
@@ -233,6 +233,83 @@
   function methodParts(text) {
     const t = String(text || ""), get = (k) => ((t.match(new RegExp("^" + k + ":\\s*(.*)$", "mi")) || [])[1] || "").trim();
     return { intro: get("Introduction"), group: get("Group work"), conclusion: get("Conclusion") };
+  }
+  // Media: concrete teaching and learning aids for the lesson, not the syllabus's general resource list.
+  const VAGUE_MEDIA = /^(ict tools?|technological tools?|related literature|relevant literature|reference books?|relevant text ?books?|text ?books?|suggested resource materials?|specialised learning materials?|print media|resource cent(re|er)s?|classroom learning centres?|local environment|locally available materials?|library books?|learner'?s books?|teacher'?s guides?|internet|e-?learning materials?|digital materials?|media|resource books?|ict gadgets?|cultural institutions?|institutions?|relevant materials?|teaching materials?|learning materials?|apparatus|n\/?a)$/i;
+  const INCLUSIVE_MEDIA = /braille|slate|stylus|large print|audio ?books?|audio transcripts|specialised/i;
+  // Media to use when Noma has no syllabus resource list for the learning area: matched to the sub-topic.
+  // [area, sub-topic pattern, media]: S = Science and Technology, E = languages, M = Mathematics, A = any
+  const TOPIC_MEDIA = [
+    ["S", /body|organ|skelet|teeth|tooth|digest|respirat|circulat|heart|lung|sense/i, ["Model of the human body", "Pictures showing the body parts"]],
+    ["S", /diet|food|nutri|meal/i, ["Real food samples (e.g. sadza, vegetables, beans, fruit)", "Food packets and labels"]],
+    ["S", /first aid|injur|wound/i, ["First aid kit", "Bandages and clean cloths"]],
+    ["S", /mixture|separat|filter|evapor/i, ["Sieves, funnels and filter paper", "Sand, salt and water", "Containers"]],
+    ["S", /plant|seed|germinat|crop|garden|soil|leaf|flower|tree/i, ["Real plants and seeds", "Soil samples", "Garden tools"]],
+    ["S", /animal|insect|livestock|poultry|bird|fish|habitat/i, ["Live or preserved specimens", "Pictures of animals"]],
+    ["S", /water|rain|river|dam/i, ["Containers and water", "Pictures of water sources"]],
+    ["S", /electric|circuit|batter|bulb|energy|solar|power/i, ["Batteries, wires and bulbs", "Switches"]],
+    ["S", /magnet/i, ["Magnets", "Iron filings and pins"]],
+    ["S", /weather|climate|temperature|season|wind|cloud/i, ["Thermometer", "Rain gauge", "Wind vane"]],
+    ["S", /light|shadow|mirror|reflect/i, ["Torch", "Mirrors"]],
+    ["S", /sound|vibrat|music/i, ["Drums and tins", "Strings and elastic bands"]],
+    ["S", /force|machine|lever|pulley|motion|friction/i, ["Simple machines (lever, pulley, wheel and axle)", "Spring balance"]],
+    ["S", /material|matter|solid|liquid|gas|metal|wood|plastic/i, ["Samples of different materials", "Containers"]],
+    ["S", /ict|computer|internet|digital|keyboard|mouse|software|cyber|data/i, ["Computer or tablet", "Keyboard and mouse"]],
+    ["S", /health|disease|hygiene|malaria|hiv|germ|cholera/i, ["Health posters", "Soap, water and basin"]],
+    ["E", /sound|phonic|pronunc|stress|intonation|diphthong|vowel|consonant|syllable/i, ["Phonics sound chart", "Audio recording of the sounds"]],
+    ["E", /comprehension|reading|story|poem|poetry|literature|novel|passage|summary/i, ["Reading passages on work cards", "Story books"]],
+    ["E", /letter|composition|writing|essay|report|notice|invitation|diary/i, ["Model letter or composition", "Exercise books"]],
+    ["E", /grammar|noun|verb|tense|adjective|adverb|punctuation|sentence|pronoun|preposition|conjunction|article|plural/i, ["Sentence strips", "Word cards"]],
+    ["E", /vocabulary|spelling|dictionary|word|idiom|proverb|figurative|synonym|antonym/i, ["Dictionary", "Word cards"]],
+    ["E", /listen|oral|speak|conversation|dialogue|debate|discussion|news|interview|role/i, ["Audio recordings", "Pictures for discussion"]],
+    ["M", /number|count|add|subtract|multipl|divi|fraction|decimal|percent/i, ["Counters", "Number cards", "Abacus"]],
+    ["M", /money|shop|price|profit/i, ["Real or play money", "Price lists"]],
+    ["M", /time|clock|calendar/i, ["Clock face", "Calendar"]],
+    ["M", /length|mass|capacity|volume|measure|area|perimeter/i, ["Rulers and metre rule", "Scale", "Measuring containers"]],
+    ["M", /shape|angle|symmetr|line/i, ["Shape cut-outs", "Rulers and protractors"]],
+    ["M", /graph|data|statistic|table/i, ["Graph paper", "Tally charts"]],
+    ["A", /map|direction|compass|province|zimbabwe/i, ["Map of Zimbabwe", "Compass"]]
+  ];
+  function topicMedia(subject, sub, topic) {
+    const ar = { "Science and Technology": "S", "English Language": "E", "Indigenous Language": "E", "Mathematics": "M" }[canon(subject)] || "A";
+    const rules = TOPIC_MEDIA.filter(([x]) => x === ar || x === "A");
+    const find = (text) => rules.filter(([, re]) => re.test(text)).flatMap(([, , m]) => m);
+    let hits = find(sub); if (!hits.length) hits = find(topic || "");
+    const base = (D.MEDIA[canon(subject)] || D.MEDIA["English Language"]).filter((m) => !/realia|real objects/i.test(m));
+    return (hits.length ? hits : base.slice(0, 4)).concat(["Pictures", "Work cards"]);
+  }
+  function mediaFor(subject, sub, resources, r) {
+    const area = canon(subject);
+    const topicName = lc(String(sub).split(" - ").pop().trim());
+    const chart = "Chart on " + topicName;
+    const lang = area === "English Language" || area === "Indigenous Language";
+    const concrete = [], made = [], extra = [];
+    const add = (arr, x) => { const k = x.toLowerCase(); if (![chart].concat(concrete, made, extra).some((y) => y.toLowerCase() === k)) arr.push(x); };
+    resources.forEach((raw) => {
+      const x = String(raw).replace(/\b(ICT tools?|ICT gadgets?|related literature|relevant literature|resource persons?)\b/gi, "").replace(/\s+/g, " ").trim(), k = x.toLowerCase();
+      if (/\bresource persons?\b/i.test(raw)) add(extra, area === "Social Science" || area === "Indigenous Language" ? "Resource person (e.g. a local elder)" : "Resource person");
+      if (x.length < 3 || VAGUE_MEDIA.test(k) || INCLUSIVE_MEDIA.test(k)) return;
+      if (/^(wall )?charts?$|^posters?$|^diagrams?$/.test(k)) return; // replaced by the lesson chart
+      if (/^(pictures?|photographs?|picture charts?|illustrations?)$/.test(k)) return add(made, lang ? "Pictures for discussion" : "Pictures showing " + topicName);
+      if (/^(work ?cards?|worksheets?|task cards?)$/.test(k)) return add(made, "Work cards on " + topicName);
+      if (/^(word cards?|flash ?cards?)$/.test(k)) return add(made, area === "Mathematics" ? "Flash cards" : "Word cards with key words on " + topicName);
+      if (/^(sentence strips?)$/.test(k)) return add(made, "Sentence strips");
+      if (/videos?|audios?|recordings?|radio/.test(k)) return add(extra, "Video or audio clip on " + topicName);
+      if (/smart ?phones?|tablets?|computers?|laptops?/.test(k)) return add(extra, "Phone or tablet with pictures or video on " + topicName);
+      if (/^resource persons?/.test(k)) return add(extra, area === "Social Science" || area === "Indigenous Language" ? "Resource person (e.g. a local elder)" : "Resource person");
+      if (/^maps?$/.test(k)) return add(concrete, area === "Social Science" ? "Map of Zimbabwe" : "Maps");
+      if (/^(newspapers?|newspaper cuttings?|magazines?|pamphlets?|flyers and pamphlets|flyers)$/.test(k)) return add(made, "Newspaper cuttings on " + topicName);
+      if (/^models?$/.test(k)) return add(made, area === "Science and Technology" || area === "Physical Education and Arts" ? "Models of " + topicName : "Models");
+      if (/^constitution of zimbabwe$/.test(k)) return add(concrete, "Copy of the Constitution of Zimbabwe");
+      if (/^real objects?$|^realia$/.test(k)) return add(concrete, "Real objects related to " + topicName);
+      add(concrete, x.charAt(0).toUpperCase() + x.slice(1));
+    });
+    const out = [chart].concat(pick(concrete, 3, r));
+    pick(made, 2, r).forEach((x) => out.length < 4 && out.push(x));
+    if (out.length < 4) { const p = lang ? "Pictures for discussion" : "Pictures showing " + topicName; if (!out.includes(p)) out.push(p); }
+    pick(extra, 1, r).forEach((x) => out.length < 4 && out.push(x));
+    if (area === "Physical Education and Arts" && concrete.length) { out.shift(); out.push(chart); }
+    return out.slice(0, 4);
   }
   function objText(objs) { return "By the end of the lesson learners should be able to:\n" + objs.map((o, i) => (i + 1) + ". " + o).join("\n"); }
   function makeRow(subject, grade, topic, subs, weekEnding, r, language) {
@@ -243,13 +320,13 @@
       id: uid(), weekEnding, topic, sub, content: subs.join("; "),
       objectives: objText(threeObjectives([], 0, sub)),
       competencies: pick(D.COMPETENCIES, 3, r).join(", "),
-      methods: methodsText(sub, [], groupText(pick(methods, 2, r)), r, false), media: pick(media, 3, r).join(", "),
+      methods: methodsText(sub, [], groupText(pick(methods, 2, r)), r, false), media: mediaFor(subject, sub, topicMedia(subject, sub, topic), r).join(", "),
       refs: somFor(subject, grade, language, null), evaluation: ""
     };
   }
   function lessonRow(subject, grade, language, ls, weekEnding, week, n, slot, r) {
     const u = ls.u;
-    const media = u.res.length ? pick(u.res, Math.min(4, u.res.length), r) : pick(D.MEDIA[canon(subject)] || D.MEDIA["English Language"], 3, r);
+    const media = mediaFor(subject, u.sub, u.res.length ? u.res : topicMedia(subject, u.sub, u.topic), r);
     const gm = D.METHODS[canon(subject)] || D.METHODS["English Language"];
     const acts = ls.focus ? [ls.focus] : [];
     u.act.filter((a) => a !== ls.focus).slice(0, 1).forEach((a) => acts.push(a));
