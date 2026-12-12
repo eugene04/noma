@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer
+
+android {
+    namespace 'zw.noma.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'zw.noma.app'
+        minSdk 21
+        targetSdk 35
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    // A fixed project key so every new build installs as an update over the old one.
+    // Before publishing on Google Play, replace it with a private key kept out of the repo.
+    signingConfigs {
+        noma {
+            storeFile file('noma.keystore')
+            storePassword 'noma-app'
+            keyAlias 'noma'
+            keyPassword 'noma-app'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.noma
+        }
+        debug {
+            signingConfig signingConfigs.noma
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

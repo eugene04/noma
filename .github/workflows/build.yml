@@ -1,0 +1,44 @@
+name: Build Noma APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk noma.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noma-apk
+          path: noma.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Noma 1.0.${{ github.run_number }}
+          body: |
+            Download **noma.apk** below on your Android phone and open it to install.
+            If asked, allow "Install unknown apps" for your browser or file manager.
+          files: noma.apk
+          make_latest: true

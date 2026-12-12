@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="noma_green">#0B6B3A</color>
+    <color name="noma_green_dark">#07502B</color>
+    <color name="noma_gold">#F2B705</color>
+    <color name="noma_bg">#F4F6F3</color>
+    <color name="ic_launcher_background">#0B6B3A</color>
+</resources>
