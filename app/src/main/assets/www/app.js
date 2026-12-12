@@ -212,6 +212,28 @@
     const syl = SYL_SHORT[canon(subject)] && sylUnits(subject, grade) ? SYL_SHORT[canon(subject)] : name + " Syllabus (MoPSE)";
     return syl + ", " + pageText(page) + "\n" + gradeLabel(grade) + " Learner's Book p. __";
   }
+  // Methods / activities column: an introduction, group work and a conclusion for every lesson.
+  const INTROS = ["Oral questions on the previous lesson; teacher introduces {s} using {m}",
+    "Learners share what they already know about {s}; teacher introduces the lesson using {m}",
+    "Song, game or short story linked to {s}; teacher explains what learners will learn today",
+    "Recap of the previous lesson; teacher demonstrates {s} using {m}"];
+  const PRACTICE_INTROS = ["Recap of the previous lesson on {s}; checking and correcting homework",
+    "Quick oral quiz on {s}; teacher explains today's task using {m}",
+    "Learners recall key points on {s}; teacher sets the task for the day"];
+  const CONCLUSIONS = ["Learners summarise the key points; individual written exercise",
+    "Groups present their work; teacher summarises the lesson; written exercise",
+    "Question and answer on the key points; homework given",
+    "Learners say what they have learnt; teacher corrects misconceptions; written exercise"];
+  function methodsText(sub, media, group, r, practice) {
+    const m = media[0] ? lc(media[0]) : "a chart";
+    const intro = pick(practice ? PRACTICE_INTROS : INTROS, 1, r)[0].replace("{s}", lc(sub)).replace("{m}", m);
+    return "Introduction: " + intro + "\nGroup work: " + group + "\nConclusion: " + pick(CONCLUSIONS, 1, r)[0];
+  }
+  function groupText(acts) { return "Learners work in groups: " + acts.map(lc).join("; ") + ". Groups report back to the class"; }
+  function methodParts(text) {
+    const t = String(text || ""), get = (k) => ((t.match(new RegExp("^" + k + ":\\s*(.*)$", "mi")) || [])[1] || "").trim();
+    return { intro: get("Introduction"), group: get("Group work"), conclusion: get("Conclusion") };
+  }
   function objText(objs) { return "By the end of the lesson learners should be able to:\n" + objs.map((o, i) => (i + 1) + ". " + o).join("\n"); }
   function makeRow(subject, grade, topic, subs, weekEnding, r, language) {
     const media = D.MEDIA[canon(subject)] || D.MEDIA["English Language"];
@@ -221,7 +243,7 @@
       id: uid(), weekEnding, topic, sub, content: subs.join("; "),
       objectives: objText(threeObjectives([], 0, sub)),
       competencies: pick(D.COMPETENCIES, 3, r).join(", "),
-      methods: pick(methods, 3, r).join(", "), media: pick(media, 3, r).join(", "),
+      methods: methodsText(sub, [], groupText(pick(methods, 2, r)), r, false), media: pick(media, 3, r).join(", "),
       refs: somFor(subject, grade, language, null), evaluation: ""
     };
   }
@@ -230,8 +252,8 @@
     const media = u.res.length ? pick(u.res, Math.min(4, u.res.length), r) : pick(D.MEDIA[canon(subject)] || D.MEDIA["English Language"], 3, r);
     const gm = D.METHODS[canon(subject)] || D.METHODS["English Language"];
     const acts = ls.focus ? [ls.focus] : [];
-    u.act.filter((a) => a !== ls.focus).slice(0, ls.isNew ? 2 : 1).forEach((a) => acts.push(a));
-    if (acts.length < 3) pick(gm, 3 - acts.length, r).forEach((a) => acts.push(a));
+    u.act.filter((a) => a !== ls.focus).slice(0, 1).forEach((a) => acts.push(a));
+    if (acts.length < 2) pick(gm, 2 - acts.length, r).forEach((a) => acts.push(a));
     let date = "", time = "";
     if (slot && weekEnding) { date = iso(addDays(parse(weekEnding), slot.day - 4)); time = slot.time; }
     const lines = [u.sub];
@@ -241,7 +263,7 @@
       id: uid(), weekEnding, week, lesson: n, date, time, topic: u.topic, sub: u.sub, content: lines.join("\n"),
       objectives: objText(ls.objs), page: u.page,
       competencies: pick(D.COMPETENCIES, 3, r).join(", "),
-      methods: acts.join(", "), media: media.join(", "),
+      methods: methodsText(u.sub, media, groupText(acts), r, !ls.isNew), media: media.join(", "),
       refs: somFor(subject, grade, language, u.page), evaluation: ""
     };
   }
@@ -272,7 +294,9 @@
             : fb ? ["correct mistakes made in the test", "explain the correct answers to the test questions", "identify areas where they need more practice"]
               : ["recall the main ideas learnt on " + lc(tp), "answer revision questions on " + lc(tp) + " correctly", "apply what they learnt on " + lc(tp) + " to new problems"]),
           competencies: "Critical thinking, Problem solving, Self-management",
-          methods: test ? "Individual written test" : fb ? "Marking, Corrections, Remedial work" : "Revision exercises, Question and answer, Group discussion",
+          methods: test ? "Introduction: Test instructions and rules explained\nIndividual work: Learners write the end of term test\nConclusion: Scripts collected; learners say which questions were hard"
+            : fb ? "Introduction: Teacher goes through common mistakes in the test\nGroup work: in groups learners correct the test questions they got wrong; groups explain answers\nConclusion: individual corrections marked; remedial work for learners who need it"
+              : "Introduction: Quick oral quiz on " + lc(tp) + "\nGroup work: Learners work in groups on revision questions on " + lc(tp) + " and share answers\nConclusion: teacher summarises key points; individual revision exercise",
           media: test ? "Test papers" : "Worksheets, Charts, Learner's Book", refs: somFor(subject, grade, language, null).replace(/, p\. __/, ""), evaluation: ""
         });
       }
@@ -287,7 +311,8 @@
   function lessonFromRow(scheme, row) {
     const sub = row.sub || (row.content || row.topic).replace(/^Consolidation, practice and remediation:\s*/, "").split(/;\s*|\n/)[0];
     const media = (row.media || "").split(/,\s*/).filter(Boolean);
-    const acts = (row.methods || "").split(/,\s*/).filter(Boolean);
+    const mp = methodParts(row.methods);
+    const acts = mp.group ? [] : (row.methods || "").split(/,\s*/).filter(Boolean);
     const g = scheme.grade;
     const focus = String(row.content || "").split("\n")[1] || "";
     return {
@@ -298,10 +323,10 @@
       objectives: (row.objectives || "").replace("By the end of the week", "By the end of the lesson"),
       competencies: row.competencies || "",
       steps: [
-        { stage: "Introduction", time: "5 min", content: "Link to previous lesson / learners' experiences", organisation: "Whole class. Teacher asks oral questions on the previous lesson and introduces " + sub + " using " + (media[0] || "a chart") + ".", coaching: "Encourage all learners to respond. Use local examples." },
+        { stage: "Introduction", time: "5 min", content: "Link to previous lesson / learners' experiences", organisation: mp.intro ? "Whole class. " + mp.intro.charAt(0).toUpperCase() + mp.intro.slice(1) + "." : "Whole class. Teacher asks oral questions on the previous lesson and introduces " + sub + " using " + (media[0] || "a chart") + ".", coaching: "Encourage all learners to respond. Use local examples." },
         { stage: "Development: Step 1", time: "10 min", content: sub, organisation: (acts[0] ? acts[0] + ". " : "") + "Teacher explains and demonstrates using " + (media.slice(0, 2).join(" and ") || "teaching aids") + ". Learners observe, ask and answer questions.", coaching: "Check understanding with probing questions." },
-        { stage: "Development: Step 2", time: "10 min", content: acts[1] || "Group activity on " + sub, organisation: "Learners work in groups: " + lc(acts[1] || "complete a task on " + sub) + ", then report back to the class.", coaching: "Move around guiding groups. Assist learners who are struggling." },
-        { stage: "Conclusion", time: "5 min", content: "Summary of key points", organisation: "Teacher and learners summarise the lesson through questions and answers. Learners do individual written work.", coaching: "Follow-up questions. Mark work as learners write." }
+        { stage: "Development: Step 2 (group work)", time: "10 min", content: "Group work on " + sub, organisation: mp.group ? mp.group.charAt(0).toUpperCase() + mp.group.slice(1) + "." : "Learners work in groups: " + lc(acts[1] || "complete a task on " + sub) + ", then report back to the class.", coaching: "Move around guiding groups. Assist learners who are struggling." },
+        { stage: "Conclusion", time: "5 min", content: "Summary of key points", organisation: mp.conclusion ? mp.conclusion.charAt(0).toUpperCase() + mp.conclusion.slice(1) + "." : "Teacher and learners summarise the lesson through questions and answers. Learners do individual written work.", coaching: "Follow-up questions. Mark work as learners write." }
       ],
       written: "Individual exercise on " + sub + " (Learner's Book page __).",
       strengths: "", weaknesses: "", wayForward: "",
@@ -628,7 +653,7 @@
   route("/scheme/:id", (v, id) => {
     const s = findScheme(id); if (!s) { location.hash = "#/schemes"; return; }
     chrome(subjectLabel(s) + " · " + gradeLabel(s.grade), { back: "#/schemes", tab: "schemes", actions: [{ label: "📄 PDF", fn: () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s)) }] });
-    const fields = [["topic", "Topic"], ["content", "Sub-topic / content"], ["objectives", "Objectives (3 per lesson)"], ["competencies", "Competencies / skills / knowledge"], ["refs", "S.O.M (source of matter)"], ["media", "Media"], ["methods", "Suggested methods / activities"], ["evaluation", "Evaluation"]];
+    const fields = [["topic", "Topic"], ["content", "Sub-topic / content"], ["objectives", "Objectives (3 per lesson)"], ["competencies", "Competencies / skills / knowledge"], ["refs", "S.O.M (source of matter)"], ["media", "Media"], ["methods", "Methods / activities (introduction, group work, conclusion)"], ["evaluation", "Evaluation"]];
     const lessonCard = (r) => {
       const objs = String(r.objectives || "").split("\n").filter((x) => /^\d+[.)]/.test(x.trim())).join("\n") || r.objectives;
       const pg = (String(r.refs || "").match(/pp?\. \d+(-\d+)?/) || [])[0];

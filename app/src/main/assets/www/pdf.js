@@ -136,14 +136,14 @@ window.NomaPDF = (function () {
     y = Math.max(yL, yR) + 2;
     const lessons = o.rows.some((r) => r.lesson);
     const topicCell = (r) => ({ content: r.topic + "\n" + r.content, _t: clean(r.topic), _c: clean(r.content) });
-    const tc = lessons ? 2 : 1;
+    const tc = lessons ? 2 : 1, mc = 7;
     const body = o.rows.map((r) => (lessons
-      ? [r.week, r.lesson || "", topicCell(r), r.objectives, r.competencies, r.som, r.media, r.methods, r.evaluation]
+      ? [r.week, r.lesson || "", topicCell(r), r.objectives, r.competencies, r.som, r.media, String(r.methods || "").replace(/^(Introduction|Group work|Individual work|Conclusion):\s*/gm, "$1:\n"), r.evaluation]
       : [r.week, topicCell(r), r.objectives, r.competencies, r.som, r.media, r.methods, r.evaluation]).map((c) => (typeof c === "string" ? clean(c) : c)));
     const head = lessons
       ? ["Week ending", "Lesson", "Content / Topic", "Objectives", "Competencies / Skills", "S.O.M", "Media", "Methods / activities", "Evaluation"]
       : ["Week ending", "Content / Topic", "Objectives", "Competencies / Skills / Knowledge", "S.O.M", "Media", "Suggested methods / activities", "Evaluation"];
-    const widths = lessons ? [19, 15, 37, 54, 27, 30, 27, 34, 30] : [20, 40, 53, 30, 30, 29, 35, 36];
+    const widths = lessons ? [19, 15, 36, 52, 24, 28, 24, 47, 28] : [20, 40, 53, 30, 30, 29, 35, 36];
     const colStyles = {}; widths.forEach((w, i) => (colStyles[i] = { cellWidth: w }));
     colStyles[0] = Object.assign(colStyles[0], { fontStyle: "bold", textColor: GREEN_D });
     if (lessons) colStyles[1] = Object.assign(colStyles[1], { fontStyle: "bold", textColor: GREEN_D, halign: "center" });
@@ -159,8 +159,19 @@ window.NomaPDF = (function () {
         d.cell.styles.fillColor = r.band % 2 ? [241, 248, 243] : [255, 255, 255];
         if (r.weekStart && d.row.index > 0) { d.cell.styles.lineWidth = { top: 0.6, right: 0.1, bottom: 0.1, left: 0.1 }; }
       },
-      willDrawCell: (d) => { if (d.section === "body" && d.column.index === tc) d.cell.text = []; },
+      willDrawCell: (d) => { if (d.section === "body" && (d.column.index === tc || (lessons && d.column.index === mc))) d.cell.text = []; },
       didDrawCell: (d) => {
+        if (d.section === "body" && lessons && d.column.index === mc) {
+          const pad = 1.8, x = d.cell.x + pad, wcell = d.cell.width - pad * 2, lh = (8 * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
+          let yy = d.cell.y + pad + 2.6;
+          doc.setFontSize(8);
+          String(d.cell.raw || "").split("\n").forEach((para) => {
+            const head = /^[A-Z][A-Za-z ]{2,20}:$/.test(para.trim());
+            doc.setFont("helvetica", head ? "bold" : "normal"); doc.setTextColor(...(head ? GREEN_D : INK));
+            doc.splitTextToSize(para, wcell).forEach((ln) => { doc.text(ln, x, yy); yy += lh; });
+          });
+          return;
+        }
         if (d.section !== "body" || d.column.index !== tc) return;
         const raw = d.cell.raw, pad = 1.8, x = d.cell.x + pad, wcell = d.cell.width - pad * 2;
         const lh = (8 * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
