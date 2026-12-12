@@ -2,9 +2,11 @@ package zw.noma.app;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
@@ -17,6 +19,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
@@ -31,7 +35,7 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
-    private String pendingSaveContent;
+    private byte[] pendingSaveBytes;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -103,16 +107,47 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void saveFile(final String fileName, final String mime, final String content) {
+            runOnUiThread(() -> askWhereToSave(fileName, mime, content.getBytes(StandardCharsets.UTF_8)));
+        }
+
+        /** Let the teacher choose where to save the PDF (Downloads, Drive, ...). */
+        @JavascriptInterface
+        public void savePdf(final String fileName, final String base64) {
+            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            runOnUiThread(() -> askWhereToSave(fileName, "application/pdf", bytes));
+        }
+
+        /** Share the PDF to WhatsApp, Gmail, Bluetooth, Drive, ... */
+        @JavascriptInterface
+        public void sharePdf(final String fileName, final String base64) {
+            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
             runOnUiThread(() -> {
-                pendingSaveContent = content;
-                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
-                i.putExtra(Intent.EXTRA_TITLE, fileName);
+                Uri uri = writeShared(fileName, bytes);
+                if (uri == null) return;
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("application/pdf");
+                i.putExtra(Intent.EXTRA_STREAM, uri);
+                i.putExtra(Intent.EXTRA_SUBJECT, fileName.replace(".pdf", "").replace('-', ' '));
+                i.setClipData(ClipData.newRawUri(fileName, uri));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "Share PDF"));
+            });
+        }
+
+        /** Open the PDF in the phone's PDF viewer. */
+        @JavascriptInterface
+        public void openPdf(final String fileName, final String base64) {
+            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            runOnUiThread(() -> {
+                Uri uri = writeShared(fileName, bytes);
+                if (uri == null) return;
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/pdf");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 try {
-                    startActivityForResult(i, REQ_SAVE_FILE);
+                    startActivity(i);
                 } catch (ActivityNotFoundException e) {
-                    shareText(content);
+                    Toast.makeText(MainActivity.this, "No PDF viewer found. Use Share or Save instead.", Toast.LENGTH_LONG).show();
                 }
             });
         }
@@ -128,6 +163,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void askWhereToSave(String fileName, String mime, byte[] bytes) {
+        pendingSaveBytes = bytes;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
+        i.putExtra(Intent.EXTRA_TITLE, fileName);
+        try {
+            startActivityForResult(i, REQ_SAVE_FILE);
+        } catch (ActivityNotFoundException e) {
+            pendingSaveBytes = null;
+            Toast.makeText(this, "Saving is not supported on this phone. Use Share instead.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Writes bytes into the cache "shared" folder and returns a content:// link to it. */
+    private Uri writeShared(String fileName, byte[] bytes) {
+        String safe = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+        File dir = NomaFileProvider.sharedDir(this);
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        File out = new File(dir, safe);
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            fos.write(bytes);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not prepare the PDF", Toast.LENGTH_LONG).show();
+            return null;
+        }
+        return NomaFileProvider.uriFor(out);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -141,12 +207,12 @@ public class MainActivity extends Activity {
                 fileCallback = null;
             }
         } else if (requestCode == REQ_SAVE_FILE) {
-            String content = pendingSaveContent;
-            pendingSaveContent = null;
+            byte[] content = pendingSaveBytes;
+            pendingSaveBytes = null;
             if (resultCode != RESULT_OK || data == null || data.getData() == null || content == null) return;
             try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
                 if (out == null) throw new java.io.IOException("No output stream");
-                out.write(content.getBytes(StandardCharsets.UTF_8));
+                out.write(content);
                 Toast.makeText(this, "Saved ✓", Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
                 Toast.makeText(this, "Could not save file", Toast.LENGTH_LONG).show();

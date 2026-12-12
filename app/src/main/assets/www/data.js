@@ -1,437 +1,487 @@
-/* Noma – built-in curriculum starter data for Zimbabwean primary schools.
- * Topics are STARTER suggestions modelled on the Heritage-Based Curriculum
- * learning areas. Teachers can edit every generated row and add their own
- * topics (Menu → My Topic Bank) to match the official MoPSE syllabus.
- * Format: subject -> level -> [ [topic, [sub-topics...]], ... ]
- * Levels: "ECD", "1".."7", or bands "infant" (ECD–2), "junior" (3–5), "upper" (6–7).
+/* Noma – curriculum data for Zimbabwean primary schools (ECD A – Grade 7).
+ *
+ * Learning areas follow the Heritage-Based Curriculum Framework 2024–2030, which
+ * rationalised the junior curriculum to six learning areas: Indigenous Language,
+ * English Language, Mathematics, Science and Technology, Social Science, and
+ * Physical Education and Arts.
+ *
+ * Topic and sub-topic content is drawn from the MoPSE / Curriculum Development and
+ * Technical Services syllabuses and teacher's guides (scope and sequence charts):
+ * Mathematics Junior, English Language Junior, Heritage-Social Studies Junior,
+ * Family Religion and Moral Education Junior, Science and Technology Junior,
+ * Agriculture Junior, ICT Junior, PE Sport and Mass Displays Junior, and the Infant
+ * (ECD–Grade 2) Mathematics and Science, Family and Heritage, PE, and Visual and
+ * Performing Arts syllabuses. Merged areas (e.g. Agriculture and ICT inside Science
+ * and Technology; Heritage and FRME inside Social Science) follow the 2024 framework.
+ * Teachers can replace any list with their own in "My Topic Bank".
+ *
+ * Format: subject -> level -> [ [topic, [sub-topics...]], ... ]  (in teaching order)
+ * Levels: "ECD A", "ECD B", "1".."7", or bands "infant" (ECD–2), "junior" (3–5), "upper" (6–7).
  */
 window.NOMA_DATA = (function () {
   const GRADES = ["ECD A", "ECD B", "1", "2", "3", "4", "5", "6", "7"];
 
-  const LANGUAGES = ["ChiShona", "isiNdebele", "Tonga", "Venda", "Shangani (Xitsonga)", "Kalanga",
-    "Nambya", "Sesotho", "Setswana", "Chichewa", "isiXhosa", "Chibarwe", "Koisan", "Sign Language"];
+  const LANGUAGES = ["ChiShona", "isiNdebele", "Tonga", "Venda (Tshivenda)", "Shangani (Xitsonga)", "Kalanga",
+    "Nambya", "Sesotho", "Setswana", "Chichewa", "isiXhosa", "Chibarwe", "Koisan", "Zimbabwe Sign Language"];
 
-  const SUBJECTS = ["Mathematics", "English", "Indigenous Language", "Science and Technology",
-    "Heritage-Social Studies", "Agriculture", "Visual and Performing Arts", "Physical Education",
-    "Information and Communication Technology", "Family, Religion and Moral Education"];
+  const SUBJECTS = ["Mathematics", "English Language", "Indigenous Language", "Science and Technology",
+    "Social Science", "Physical Education and Arts"];
 
-  const TOPICS = {
-    "Mathematics": {
-      "ECD": [
-        ["Pre-number concepts", ["Sorting objects by colour", "Sorting by size and shape", "Matching and pairing", "Comparing more and less"]],
-        ["Numbers 1–5", ["Counting objects 1–5", "Recognising numerals 1–5", "Number rhymes and songs"]],
-        ["Numbers 6–10", ["Counting objects 6–10", "Recognising numerals 6–10", "Ordering numbers 1–10"]],
-        ["Shapes in our environment", ["Circles and squares", "Triangles and rectangles", "Shapes around the home"]],
-        ["Patterns", ["Copying simple patterns", "Making patterns with beads and seeds", "Completing patterns"]],
-        ["Measures", ["Long and short", "Heavy and light", "Full and empty"]],
-        ["Time", ["Day and night", "Morning, afternoon, evening", "Daily routines"]],
-        ["Money", ["Recognising coins and notes", "Playing shop"]],
-        ["Position and direction", ["In, on, under", "In front of and behind", "Left and right"]]
-      ],
-      "1": [
-        ["Number concepts 0–20", ["Counting objects 0–20", "Reading and writing numerals 0–20", "Number names to twenty", "Ordinal numbers first to fifth"]],
-        ["Addition within 20", ["Joining sets", "Addition using counters", "Addition number sentences"]],
-        ["Subtraction within 20", ["Taking away from sets", "Subtraction using counters", "Subtraction number sentences"]],
-        ["Place value", ["Tens and ones", "Building numbers with bundles of sticks"]],
-        ["Money", ["Identifying coins and notes", "Simple buying and selling"]],
-        ["Measures: length and mass", ["Comparing lengths", "Measuring with hand spans and footsteps", "Comparing mass"]],
-        ["Measures: capacity and time", ["Comparing capacity", "Days of the week", "Telling time: o'clock"]],
-        ["Geometry", ["2D shapes", "3D objects in the environment", "Lines: straight and curved"]],
-        ["Fractions", ["Whole and half", "Sharing equally"]],
-        ["Data handling", ["Collecting data by counting", "Pictographs"]],
-        ["Patterns and sequences", ["Number patterns", "Shape patterns"]]
-      ],
-      "2": [
-        ["Numbers 0–100", ["Counting in ones, twos, fives and tens", "Reading and writing numerals to 100", "Number names to 100", "Ordinal numbers to tenth"]],
-        ["Place value", ["Tens and ones to 100", "Expanded notation", "Comparing and ordering numbers"]],
-        ["Addition", ["Addition without regrouping", "Addition with regrouping", "Word problems on addition"]],
-        ["Subtraction", ["Subtraction without regrouping", "Subtraction with regrouping", "Word problems on subtraction"]],
-        ["Multiplication", ["Repeated addition", "Multiplication by 2, 5 and 10"]],
-        ["Division", ["Sharing equally", "Grouping"]],
-        ["Fractions", ["Halves and quarters", "Fractions of a set"]],
-        ["Money", ["Coins and notes", "Adding money", "Shopping activities"]],
-        ["Measures", ["Measuring length in metres", "Mass in kilograms", "Capacity in litres", "Time: half past and o'clock"]],
-        ["Geometry", ["2D shapes and their properties", "3D objects", "Symmetry"]],
-        ["Data handling", ["Tally marks", "Pictographs and simple bar graphs"]]
-      ],
-      "3": [
-        ["Numbers to 1 000", ["Counting in hundreds", "Reading and writing numerals to 1 000", "Place value: hundreds, tens and ones", "Comparing and ordering numbers"]],
-        ["Addition and subtraction", ["Addition of 3-digit numbers", "Subtraction of 3-digit numbers", "Word problems"]],
-        ["Multiplication", ["Multiplication tables 2–5", "Multiplying 2-digit by 1-digit numbers", "Word problems on multiplication"]],
-        ["Division", ["Division as sharing and grouping", "Division with remainders"]],
-        ["Fractions", ["Halves, thirds, quarters", "Equivalent fractions", "Comparing fractions"]],
-        ["Money", ["Adding and subtracting money", "Change and budgets"]],
-        ["Measures", ["Length: m and cm", "Mass: kg and g", "Capacity: l and ml", "Time: quarter past and quarter to"]],
-        ["Geometry", ["Properties of 2D shapes", "Angles: right angles", "Lines of symmetry"]],
-        ["Data handling", ["Collecting data", "Bar graphs", "Interpreting graphs"]]
-      ],
-      "4": [
-        ["Numbers to 10 000", ["Reading and writing numbers to 10 000", "Place value and expanded notation", "Rounding off to nearest 10 and 100", "Roman numerals I–XX"]],
-        ["Addition and subtraction", ["Adding 4-digit numbers", "Subtracting 4-digit numbers", "Problem solving"]],
-        ["Multiplication and division", ["Multiplication tables 6–10", "Multiplying by 2-digit numbers", "Long division by 1-digit numbers"]],
-        ["Fractions and decimals", ["Proper and improper fractions", "Mixed numbers", "Introduction to decimals (tenths)"]],
-        ["Money", ["Money calculations", "Simple shopping bills"]],
-        ["Measures", ["Converting units of length", "Perimeter", "Time: 12-hour clock and calendar", "Mass and capacity problems"]],
-        ["Geometry", ["Types of angles", "Parallel and perpendicular lines", "Properties of quadrilaterals"]],
-        ["Data handling", ["Tables and bar graphs", "Mode"]],
-        ["Patterns and algebra", ["Number patterns", "Finding missing numbers"]]
-      ],
-      "5": [
-        ["Numbers to 100 000", ["Place value to 100 000", "Rounding off", "Factors and multiples", "Prime numbers"]],
-        ["Operations", ["Addition and subtraction of large numbers", "Long multiplication", "Long division by 2-digit numbers", "Order of operations"]],
-        ["Fractions", ["Adding and subtracting fractions", "Multiplying fractions", "Fractions of quantities"]],
-        ["Decimals", ["Tenths and hundredths", "Adding and subtracting decimals", "Converting fractions to decimals"]],
-        ["Percentages", ["Meaning of percentage", "Converting fractions to percentages"]],
-        ["Money", ["Profit and loss", "Budgeting"]],
-        ["Measures", ["Area of rectangles and squares", "Perimeter", "Time: 24-hour clock", "Volume by counting cubes"]],
-        ["Geometry", ["Measuring angles with a protractor", "Triangles", "Circles: radius and diameter"]],
-        ["Data handling", ["Line graphs", "Mean, mode and median"]]
-      ],
-      "6": [
-        ["Numbers to 1 000 000", ["Place value to millions", "HCF and LCM", "Square numbers and square roots", "Directed numbers"]],
-        ["Fractions and decimals", ["Operations on fractions", "Division of fractions", "Operations on decimals"]],
-        ["Percentages", ["Percentage of a quantity", "Simple interest", "Discount and commission"]],
-        ["Ratio and proportion", ["Ratio", "Direct proportion", "Rates"]],
-        ["Algebra", ["Algebraic expressions", "Simplifying expressions", "Simple equations"]],
-        ["Measures", ["Area of triangles", "Volume of cuboids", "Speed, distance and time"]],
-        ["Geometry", ["Angles on a straight line", "Angles in a triangle", "Constructions with ruler and compasses", "Nets of 3D shapes"]],
-        ["Data handling", ["Pie charts", "Averages"]],
-        ["Probability", ["Likely and unlikely events", "Simple probability"]]
-      ],
-      "7": [
-        ["Number", ["Place value to ten millions", "Indices", "Standard form", "Number bases (introduction)"]],
-        ["Fractions, decimals and percentages", ["Mixed operations", "Percentage increase and decrease", "Simple and compound interest"]],
-        ["Ratio, rate and proportion", ["Sharing in ratio", "Inverse proportion", "Exchange rates"]],
-        ["Algebra", ["Substitution", "Linear equations", "Word problems using equations"]],
-        ["Measures", ["Circumference and area of circles", "Volume and capacity", "Time and timetables", "Scale drawing"]],
-        ["Geometry", ["Properties of polygons", "Bearings and directions", "Transformations: reflection and translation"]],
-        ["Statistics", ["Data collection and tables", "Graphs and interpretation", "Mean, median, mode and range"]],
-        ["Probability", ["Probability scale", "Calculating probability"]],
-        ["Revision for Grade 7 examinations", ["Number revision", "Measures and geometry revision", "Past examination papers"]]
-      ]
-    },
+  const SUBJECT_INFO = {
+    "Mathematics": { icon: "➗", periods: "8 x 30 min", aims: [
+      "recall, recognise and use mathematical symbols, terms and definitions",
+      "carry out calculations accurately, estimate and approximate to an appropriate degree of accuracy",
+      "read, interpret and use tables, charts and graphs",
+      "solve problems showing steps, and interpret and apply Mathematics in life situations",
+      "explore mathematical ideas and come up with innovations and conclusions"] },
+    "English Language": { icon: "🔤", periods: "6 x 30 min", aims: [
+      "develop the four macro skills: listening/observing, speaking/signing, reading and writing/brailling",
+      "appreciate English as a medium of instruction and of wider communication",
+      "read fluently with understanding for information and enjoyment",
+      "write a variety of functional and creative texts accurately",
+      "develop problem solving, critical thinking, collaboration and communication skills"] },
+    "Indigenous Language": { icon: "🗣️", periods: "6 x 30 min", aims: [
+      "communicate confidently and correctly in the indigenous language",
+      "appreciate heritage, patriotism and national identity through language and literature",
+      "read and write a variety of texts in the indigenous language",
+      "develop Unhu/Ubuntu/Vumunhu values found in oral and written literature"] },
+    "Science and Technology": { icon: "🔬", periods: "6 x 30 min", aims: [
+      "develop scientific skills of observing, investigating, recording and communicating",
+      "apply scientific and technological knowledge to solve everyday problems",
+      "use and manage natural resources, soil, water, plants and animals sustainably",
+      "design and make simple technological devices using local materials",
+      "use ICT tools safely and responsibly"] },
+    "Social Science": { icon: "🏛️", periods: "5 x 30 min", aims: [
+      "appreciate their identity, family history and local and national heritage",
+      "develop patriotism, national identity and respect for national symbols and values",
+      "understand their rights and responsibilities as children and citizens",
+      "develop Unhu/Ubuntu/Vumunhu, moral values and religious tolerance",
+      "acquire life skills for healthy living, work and enterprise"] },
+    "Physical Education and Arts": { icon: "🎨", periods: "5 x 30 min", aims: [
+      "develop physical fitness, motor skills and healthy lifestyles",
+      "acquire game, athletic, aquatic and gymnastic skills safely",
+      "participate in mass displays, music, dance, drama and visual arts",
+      "appreciate and preserve Zimbabwean artistic and cultural heritage",
+      "develop creativity, teamwork and enterprise through the arts"] }
+  };
 
-    "English": {
-      "infant": [
-        ["Listening and speaking", ["Greetings and introductions", "Following simple instructions", "Rhymes and songs", "Talking about my family"]],
-        ["Pre-reading skills", ["Picture reading", "Left-to-right orientation", "Visual discrimination"]],
-        ["Phonics", ["Letter sounds a–m", "Letter sounds n–z", "Blending sounds", "Two- and three-letter words"]],
-        ["Reading", ["Sight words", "Reading simple sentences", "Reading short stories"]],
-        ["Pre-writing and handwriting", ["Patterns and strokes", "Forming lower case letters", "Forming capital letters", "Copying words"]],
-        ["Vocabulary", ["Parts of the body", "Animals and their young ones", "Colours and shapes", "Things in the classroom"]],
-        ["Grammar", ["Naming words (nouns)", "Doing words (verbs)", "Singular and plural", "Using a and an"]],
-        ["Writing", ["Writing words", "Writing simple sentences", "Capital letters and full stops"]],
-        ["Oral expression", ["Telling news", "Describing pictures", "Story telling"]]
-      ],
-      "junior": [
-        ["Listening and speaking", ["Listening for information", "Giving and following directions", "Oral reports", "Debates and discussions"]],
-        ["Reading comprehension", ["Reading for main ideas", "Answering questions on a passage", "Reading for detail", "Inferring meaning"]],
-        ["Vocabulary", ["Synonyms and antonyms", "Homophones", "Using the dictionary", "Topic vocabulary: health and hygiene"]],
-        ["Grammar: nouns and pronouns", ["Common and proper nouns", "Collective nouns", "Personal pronouns"]],
-        ["Grammar: verbs and tenses", ["Simple present tense", "Simple past tense", "Future tense", "Irregular verbs"]],
-        ["Grammar: adjectives and adverbs", ["Describing words", "Comparison of adjectives", "Adverbs of manner"]],
-        ["Punctuation", ["Capital letters, full stops and question marks", "Commas", "Apostrophes"]],
-        ["Composition writing", ["Narrative compositions", "Descriptive compositions", "Friendly letters"]],
-        ["Functional writing", ["Notices and invitations", "Messages", "Filling in forms"]],
-        ["Literature", ["Folk tales", "Poems", "Story elements: characters and setting"]]
-      ],
-      "upper": [
-        ["Listening and speaking", ["Listening comprehension", "Public speaking", "Interviews", "Debates"]],
-        ["Reading comprehension", ["Literal comprehension", "Inferential comprehension", "Summary writing", "Reading graphs and tables"]],
-        ["Vocabulary", ["Idioms and proverbs", "Prefixes and suffixes", "Words often confused", "Topic vocabulary: environment"]],
-        ["Grammar: sentence structure", ["Simple, compound and complex sentences", "Subject–verb agreement", "Conjunctions"]],
-        ["Grammar: tenses", ["Continuous tenses", "Perfect tenses", "Active and passive voice"]],
-        ["Grammar: speech", ["Direct speech", "Indirect (reported) speech", "Question tags"]],
-        ["Composition writing", ["Narrative compositions", "Argumentative compositions", "Descriptive compositions"]],
-        ["Functional writing", ["Formal letters", "Reports", "Speeches and minutes"]],
-        ["Literature", ["Poetry appreciation", "Short stories", "Drama"]],
-        ["Examination skills", ["Comprehension practice", "Composition practice", "Language usage revision"]]
-      ]
-    },
+  const T = {};
 
-    "Indigenous Language": {
-      "infant": [
-        ["Listening and speaking (Kuteerera nekutaura)", ["Greetings and respect", "Family members and relationships", "Songs and rhymes", "Simple instructions"]],
-        ["Pre-reading", ["Picture reading", "Sound recognition", "Visual discrimination"]],
-        ["Syllables and sounds", ["Vowels (a e i o u)", "Simple syllables", "Blending syllables into words"]],
-        ["Reading", ["Reading words", "Reading sentences", "Reading short stories"]],
-        ["Handwriting", ["Writing patterns", "Writing vowels and syllables", "Copying words and sentences"]],
-        ["Culture and heritage", ["Totems and clan names", "Traditional games", "Folk tales (ngano/izinganekwane)"]],
-        ["Vocabulary", ["Animals", "Foods", "Household items"]],
-        ["Writing", ["Writing words", "Writing sentences about pictures"]],
-        ["Oral literature", ["Riddles", "Children's games and songs", "Story telling"]]
-      ],
-      "junior": [
-        ["Listening and speaking", ["Listening comprehension", "Oral narration", "Conversation and etiquette"]],
-        ["Reading comprehension", ["Reading passages", "Answering questions", "Reading for meaning"]],
-        ["Grammar", ["Noun classes", "Verbs", "Adjectives and descriptive words", "Tenses"]],
-        ["Vocabulary", ["Synonyms and opposites", "Proverbs (tsumo/izaga)", "Idioms"]],
-        ["Composition writing", ["Narrative compositions", "Letters", "Descriptive writing"]],
-        ["Oral literature", ["Folk tales", "Riddles", "Praise poetry"]],
-        ["Culture and heritage", ["Traditional ceremonies", "Totems and taboos", "Unhu/Ubuntu values"]],
-        ["Poetry", ["Reading poems", "Writing simple poems"]],
-        ["Functional writing", ["Messages and notices", "Invitations"]]
-      ],
-      "upper": [
-        ["Listening and speaking", ["Debates", "Speeches", "Interviews"]],
-        ["Reading comprehension", ["Literal and inferential questions", "Summary", "Novels and short stories"]],
-        ["Grammar", ["Sentence structure", "Concords", "Tenses and moods", "Ideophones"]],
-        ["Vocabulary", ["Proverbs and idioms", "Riddles", "Figurative language"]],
-        ["Composition writing", ["Narrative compositions", "Argumentative compositions", "Formal letters"]],
-        ["Literature", ["Poetry", "Drama", "Novels"]],
-        ["Culture and heritage", ["Marriage customs", "Rites of passage", "Traditional leadership"]],
-        ["Functional writing", ["Reports", "Minutes", "Speeches"]],
-        ["Examination skills", ["Comprehension practice", "Composition practice", "Grammar revision"]]
-      ]
-    },
+  // ---------------- MATHEMATICS (strands: Number, Operations, Measures, Relationships) ----------------
+  T["Mathematics"] = {
+    "ECD A": [
+      ["Mathematical play", ["Matching objects to colour", "Matching objects to size", "Sorting objects by colour and size"]],
+      ["Manipulative and block play", ["Building with blocks", "Puzzles and pegs", "Making shapes with clay"]],
+      ["Science, mathematics and discovery play", ["Sand and water play", "Exploring objects in the environment"]],
+      ["Number concepts (1–5)", ["Counting objects 1–5", "Number rhymes and songs", "Recognising numerals 1–5"]],
+      ["Number operations", ["Adding one more", "Taking one away"]],
+      ["Measures", ["Long and short", "Big and small", "Full and empty", "Day and night"]],
+      ["Shapes and patterns", ["Circles and squares", "Copying simple patterns"]]
+    ],
+    "ECD B": [
+      ["Mathematical play", ["Ordering objects by size", "Objects of different shapes", "Pairing and matching"]],
+      ["Manipulative and block play", ["Building and stacking", "Threading beads in patterns"]],
+      ["Science, mathematics and discovery play", ["Floating and sinking", "Exploring with water and sand"]],
+      ["Number concepts (1–10)", ["Counting objects 1–10", "Recognising and writing numerals 1–10", "More than and less than"]],
+      ["Number operations", ["Joining sets (addition) to 10", "Taking away (subtraction) within 10"]],
+      ["Measures", ["Heavy and light", "Long and short, tall and short", "Money: coins and notes", "Morning, afternoon, evening"]],
+      ["Shapes and patterns", ["Triangles and rectangles", "Making and completing patterns"]]
+    ],
+    "1": [
+      ["Number concepts (0–20)", ["Counting and grouping objects 0–20", "Reading and writing numerals 0–20", "Number names to twenty", "Ordinal numbers first to tenth"]],
+      ["Number operations: addition", ["Addition by joining sets", "Addition within 20", "Addition number sentences"]],
+      ["Number operations: subtraction", ["Subtraction by taking away", "Subtraction within 20", "Word problems"]],
+      ["Place value", ["Tens and ones", "Bundles of ten"]],
+      ["Measures: money", ["Recognising coins and notes", "Buying and selling (shop play)"]],
+      ["Measures: length, mass and capacity", ["Comparing lengths", "Non-standard units (hand spans, steps)", "Comparing mass and capacity"]],
+      ["Measures: time", ["Days of the week", "Telling time to the hour"]],
+      ["Shapes", ["Plane shapes", "Solid shapes in the environment"]],
+      ["Fractions", ["Wholes and halves", "Sharing equally"]],
+      ["Relationships in mathematics", ["Number patterns", "Pictographs from counted data"]]
+    ],
+    "2": [
+      ["Number concepts (0–100)", ["Counting in 1s, 2s, 5s and 10s", "Reading and writing numerals and number names to 100", "Ordinal numbers"]],
+      ["Place value", ["Tens and ones to 100", "Expanded notation", "Comparing and ordering numbers"]],
+      ["Number operations: addition and subtraction", ["Addition with and without regrouping", "Subtraction with and without regrouping", "Word problems"]],
+      ["Number operations: multiplication and division", ["Repeated addition", "Multiplication by 2, 5 and 10", "Sharing and grouping"]],
+      ["Fractions", ["Halves and quarters", "Fractions of a set"]],
+      ["Measures: money", ["Coins and notes", "Adding money and giving change"]],
+      ["Measures: length, mass, capacity", ["Metres and centimetres", "Kilograms", "Litres"]],
+      ["Measures: time", ["O'clock and half past", "Days, weeks and months"]],
+      ["Shapes", ["Properties of plane shapes", "Solid shapes", "Lines of symmetry"]],
+      ["Relationships in mathematics", ["Tally marks", "Pictographs and simple bar graphs"]]
+    ],
+    "3": [
+      ["Number: whole numbers to 1 000", ["Numerals and words zero to one thousand", "Place value of digits", "Cardinal and ordinal numbers (first to thirtieth)", "Counting in hundreds"]],
+      ["Number: approximation and numeration", ["Approximation to the nearest 10 and 100", "Estimation (0 to 1 000)", "Roman numerals I to X"]],
+      ["Number: fractions and percentages", ["Proper fractions (denominators 2, 4, 5 and 10)", "Introduction to percentages"]],
+      ["Operations: addition and subtraction", ["Addition of whole numbers (sum up to 1 000)", "Subtraction of whole numbers (0 to 1 000)", "Addition and subtraction of fractions with the same denominator"]],
+      ["Operations: multiplication and division", ["Multiplication by a one-digit multiplier", "Division of whole numbers by a digit", "HCF and LCM"]],
+      ["Operations: decimals", ["Addition of decimals (two places)", "Subtraction of decimals (two places)"]],
+      ["Measures: money", ["Money up to $10,00", "Change"]],
+      ["Measures: time", ["Hourly, half-hourly and quarter-hourly time", "Days, months and seasons of the year", "Conversion of time"]],
+      ["Measures: mass, length, area and capacity", ["Standard masses (100 g to 1 kg)", "Length up to 10 m and perimeter", "Area in cm²", "Half litre and 1 litre"]],
+      ["Measures: direction, angles and shapes", ["Direction, angles and lines", "Plane and solid shapes"]],
+      ["Relationships: data handling", ["Tables", "Tally system", "Bar graphs"]]
+    ],
+    "4": [
+      ["Number: whole numbers to 10 000", ["Numerals and words zero to ten thousand", "Place value of digits", "Ordinal numbers first to hundredth", "Comparison and approximation (nearest 10, 100, 1 000)"]],
+      ["Number: numeration, fractions and decimals", ["Roman numerals I to L", "Proper fractions and mixed numbers", "Decimals up to 2 places", "Rounding off decimals to the nearest whole number"]],
+      ["Operations: addition and subtraction", ["Addition of whole numbers (sum up to 10 000)", "Subtraction of whole numbers (0 to 10 000)", "HCF and LCM"]],
+      ["Operations: multiplication and division", ["Multiplication with products less than 10 000", "Division of whole numbers by one digit"]],
+      ["Operations: fractions", ["Addition of proper fractions with the same denominator", "Subtraction of proper fractions", "Multiplication of fractions by whole numbers"]],
+      ["Measures: money and time", ["Money up to $100,00 and conversions", "Units of time and approximation of time", "am, noon, pm and midnight"]],
+      ["Measures: mass, length and rate", ["Mass up to 10 kg and conversions", "Length 1 m to 100 m", "Rate: relating two measures"]],
+      ["Measures: area, volume and capacity", ["Area of rectangle, square and right-angled triangle", "Volume and capacity: conversion of units"]],
+      ["Measures: geometry", ["Direction, angles and lines", "Solid and plane shapes"]],
+      ["Relationships: data handling", ["Tables", "Bar and column graphs", "Ready reckoners"]]
+    ],
+    "5": [
+      ["Number: whole numbers to 100 000", ["Numerals and words zero to a hundred thousand", "Place value", "Comparison and approximation (nearest 10 to 10 000)", "Counting in thousands"]],
+      ["Number: fractions, decimals and percentages", ["Proper fractions and mixed numbers", "Decimals up to 3 places and rounding off", "Percentages", "Roman numerals I to C"]],
+      ["Operations: whole numbers", ["Addition (sum up to 100 000) and subtraction", "Multiplication by two-digit numbers", "Division by two-digit numbers and multiples of 10 and 100", "HCF and LCM"]],
+      ["Operations: decimals", ["Addition and subtraction of decimals", "Multiplication and division of decimals by whole numbers"]],
+      ["Operations: fractions and percentages", ["Addition and subtraction of fractions (up to three terms)", "Multiplication of fractions by whole numbers", "Percentages of quantities"]],
+      ["Measures: money and time", ["Money up to $1 000,00 (notes and coins)", "Telling time to the nearest minute", "Units of time"]],
+      ["Measures: mass, length and rate", ["Mass up to 100 kg", "Perimeter of rectangle and square", "Rate: relating two quantities"]],
+      ["Measures: area, volume and capacity", ["Area of rectangle, square and triangle", "Volume and capacity of cube and cuboid"]],
+      ["Measures: geometry", ["Direction (8 cardinal points), lines and angles", "Solid and plane shapes", "Polygons with up to 10 sides"]],
+      ["Relationships: data handling", ["Tables and bar graphs", "Column graphs", "Pie charts and ready reckoners"]]
+    ],
+    "6": [
+      ["Number: whole numbers to 1 000 000", ["Numerals and words to one million", "Comparison and approximation", "Estimation (0 to 1 000 000)", "Roman numerals I to D"]],
+      ["Number: fractions, decimals and percentages", ["Decimals up to 6 digits (3 decimal places)", "Rounding off decimals to 2 places", "Proper fractions and mixed numbers", "Percentages"]],
+      ["Operations: whole numbers", ["Addition and subtraction to 1 000 000", "HCF and LCM", "Combined operations"]],
+      ["Operations: fractions and decimals", ["Addition and subtraction of fractions and mixed numbers", "Addition and subtraction of decimals", "Multiplication and division of whole numbers, fractions and decimals"]],
+      ["Operations: ratio and scale", ["Expressing ratios", "Dividing quantities in a ratio", "Scale interpretation and drawing"]],
+      ["Measures: money", ["Money up to $10 000,00", "Invoices", "Profit and loss"]],
+      ["Measures: time, mass and length", ["Second to a century", "12-hour and 24-hour notation", "Mass from gram to tonne", "Length up to 1 000 m"]],
+      ["Measures: rate, area and volume", ["Rate: S = D/T", "Area of rectangle, square, triangle and composite shapes", "Volume and capacity of regular and irregular shapes"]],
+      ["Measures: geometry", ["Cardinal points", "Angles on horizontal, vertical and perpendicular lines", "Symmetry and properties of a circle"]],
+      ["Relationships: data handling", ["Tables and column graphs", "Ready reckoners", "Pie charts and jagged line graphs"]]
+    ],
+    "7": [
+      ["Number: whole numbers to 10 000 000", ["Numerals and words to ten million", "Comparison and approximation (nearest 10 to 1 000 000)", "Place value", "Roman numerals I to M"]],
+      ["Number: fractions, decimals and percentages", ["Decimals up to 8 digits (3 decimal places)", "Rounding off decimals", "Proper fractions and mixed numbers", "Percentages"]],
+      ["Operations: whole numbers", ["Addition and subtraction to 10 000 000", "Multiplication by three-digit numbers", "Division by three-digit numbers", "HCF, LCM and combined operations"]],
+      ["Operations: fractions and decimals", ["Addition and subtraction of fractions and mixed numbers", "Multiplication and division of fractions and mixed numbers", "Operations on decimals"]],
+      ["Operations: financial transactions", ["Cost price, selling price, profit and loss", "Discount, commission and interest", "Hire purchase, sales tax and VAT", "Exchange rates"]],
+      ["Operations: proportion, ratio and scale", ["Proportion", "Ratio", "Scale"]],
+      ["Measures: money, mass and time", ["Preparing and interpreting financial transactions", "Mass from gram to tonne", "Operations on time (12- and 24-hour)"]],
+      ["Measures: length, rate, area and volume", ["Standard units of length", "Distance, speed and time", "Area of combined and irregular shapes (up to a hectare)", "Volume and capacity up to a cubic metre"]],
+      ["Measures: geometry", ["Acute, obtuse, right, straight and reflex angles", "Arc and chord of a circle", "2- and 3-dimensional shapes"]],
+      ["Relationships: data handling", ["Tables and bar graphs", "Column graphs and pie charts", "Ready reckoners"]],
+      ["Revision and examination preparation", ["Number and operations revision", "Measures revision", "Past examination papers"]]
+    ]
+  };
 
-    "Science and Technology": {
-      "infant": [
-        ["Myself", ["Parts of the body", "Sense organs", "Personal hygiene"]],
-        ["Plants", ["Parts of a plant", "Plants around us", "Caring for plants"]],
-        ["Animals", ["Domestic and wild animals", "Animal homes", "Animal food"]],
-        ["Health and nutrition", ["Healthy foods", "Clean water", "Keeping our surroundings clean"]],
-        ["Weather", ["Sunny, rainy, windy, cloudy days", "Seasons", "Dressing for the weather"]],
-        ["Materials", ["Materials around us", "Hard and soft materials", "Sorting materials"]],
-        ["Energy", ["Sources of light", "Sources of heat", "Safety with fire"]],
-        ["Simple machines and tools", ["Tools at home", "Making toys from local materials"]],
-        ["Technology in the home", ["Electrical appliances", "Safety with electricity"]]
-      ],
-      "junior": [
-        ["Health and hygiene", ["Personal hygiene", "Communicable diseases", "HIV and AIDS awareness", "First aid"]],
-        ["Plants", ["Parts of a plant and their functions", "Germination", "Uses of plants"]],
-        ["Animals", ["Classification of animals", "Life cycles of insects", "Animal adaptations"]],
-        ["The human body", ["The digestive system", "Teeth and their care", "The skeleton"]],
-        ["Matter and materials", ["States of matter", "Properties of materials", "Changes of state"]],
-        ["Energy", ["Forms of energy", "Electricity: simple circuits", "Conductors and insulators"]],
-        ["Weather and climate", ["Weather instruments", "Recording weather", "The water cycle"]],
-        ["Soil", ["Types of soil", "Soil erosion", "Soil conservation"]],
-        ["Technology and design", ["Simple machines", "Design and make a model", "Using local materials"]]
-      ],
-      "upper": [
-        ["Human body systems", ["Respiratory system", "Circulatory system", "Reproductive health and puberty"]],
-        ["Health", ["Nutrition and balanced diet", "Diseases: malaria, cholera, TB", "Drug and substance abuse"]],
-        ["Plants and ecosystems", ["Photosynthesis", "Food chains and food webs", "Conservation of natural resources"]],
-        ["Matter", ["Elements, mixtures and compounds", "Separating mixtures", "Acids and bases (indicators)"]],
-        ["Energy and electricity", ["Series and parallel circuits", "Renewable energy: solar and biogas", "Energy conservation"]],
-        ["Forces and machines", ["Types of forces", "Levers and pulleys", "Friction"]],
-        ["Earth and space", ["The solar system", "Day and night", "Phases of the moon"]],
-        ["Environment", ["Pollution", "Climate change", "Waste management and recycling"]],
-        ["Technology and innovation", ["Design process", "Making a working model", "ICT tools in science"]]
-      ]
-    },
+  // ---------------- ENGLISH LANGUAGE (Listening/observing, Speaking/signing, Reading, Writing/brailling) ----------------
+  T["English Language"] = {
+    "infant": [
+      ["Listening/observing", ["Listening to and following simple instructions", "Sound discrimination", "Rhymes, songs and stories"]],
+      ["Speaking/signing", ["Greetings and introducing oneself", "Talking about pictures", "Telling news"]],
+      ["Pre-reading and phonics", ["Picture reading", "Letter sounds", "Blending sounds into words"]],
+      ["Reading", ["Sight words", "Reading simple sentences", "Reading short stories"]],
+      ["Pre-writing and handwriting", ["Patterns and strokes", "Forming letters", "Copying words"]],
+      ["Vocabulary", ["Parts of the body", "Animals and their young", "Things at home and school"]],
+      ["Language structures", ["Naming words", "Doing words", "Singular and plural"]],
+      ["Writing/brailling", ["Writing words", "Writing simple sentences", "Capital letters and full stops"]],
+      ["Speaking/signing: stories", ["Retelling stories", "Describing objects", "Role play"]]
+    ],
+    "junior": [
+      ["Listening/observing: sounds", ["Long and short vowel sounds", "Words with silent consonants and vowels", "Words with the same sound but different spelling and meaning"]],
+      ["Listening/observing: instructions", ["Simple instructions", "A series of commands or instructions", "Responses to statements (True/False, Yes/No)"]],
+      ["Speaking/signing: news and stories", ["News and story telling", "Short stories", "Stories and news from electronic media"]],
+      ["Writing/brailling: dictation and spelling", ["Dictation of words and sentences", "Spelling", "Dictated short stories"]],
+      ["Language structures: parts of speech", ["Nouns and pronouns", "Verbs and tenses", "Adjectives and adverbs"]],
+      ["Speaking/signing: communication", ["Mood, attitude, emotions and non-verbal features", "Questions and answers", "Dialogues"]],
+      ["Speaking/signing: language functions", ["Greeting, thanking and apologising", "Requesting and giving permission", "Descriptions"]],
+      ["Reading: comprehension", ["Reading for main ideas", "Answering questions on a passage", "Vocabulary in context"]],
+      ["Reading: fluency and enrichment", ["Fluent reading/proficient signing", "Enrichment reading", "Reading for enjoyment"]],
+      ["Writing/brailling: composition", ["Narrative compositions", "Descriptive compositions", "Friendly letters"]],
+      ["Writing/brailling: functional writing", ["Notices and invitations", "Messages", "Filling in forms"]]
+    ],
+    "upper": [
+      ["Listening/observing: phonics consolidation", ["The 44 English sounds", "Diphthongs and triphthongs", "Stress and intonation"]],
+      ["Listening/observing: comprehension", ["Listening to a variety of texts", "Oral comprehension", "Retelling news and stories from electronic media"]],
+      ["Speaking/signing: responses and discussion", ["Responding to statements and justifying responses", "Debates and discussions", "Interviews"]],
+      ["Speaking/signing: public speaking", ["Speeches", "Dialogues and role play", "Language functions"]],
+      ["Language structures: sentences", ["Simple, compound and complex sentences", "Subject–verb agreement", "Conjunctions"]],
+      ["Language structures: tenses and voice", ["Continuous and perfect tenses", "Active and passive voice", "Direct and indirect speech"]],
+      ["Reading: comprehension", ["Literal and inferential comprehension", "Reading graphs, tables and notices", "Vocabulary: idioms and proverbs"]],
+      ["Writing/brailling: summary and dictation", ["Summary writing", "Dictation of sentences from a variety of texts", "Note making"]],
+      ["Writing/brailling: composition", ["Narrative compositions", "Argumentative compositions", "Descriptive compositions"]],
+      ["Writing/brailling: functional writing", ["Formal letters", "Reports and minutes", "Speeches"]],
+      ["Reading: literature and enrichment", ["Poetry", "Short stories and drama", "Enrichment reading"]],
+      ["Examination preparation", ["Comprehension practice", "Composition practice", "Language usage revision"]]
+    ]
+  };
 
-    "Heritage-Social Studies": {
-      "infant": [
-        ["Myself and my family", ["My name and age", "Family members", "Roles in the family"]],
-        ["Our home", ["Types of houses", "Keeping the home clean", "Safety at home"]],
-        ["Our school", ["People at school", "School rules", "Caring for school property"]],
-        ["Our community", ["People who help us", "Places in the community", "Community workers"]],
-        ["Culture and heritage", ["Totems", "Traditional foods", "Traditional dress and dances"]],
-        ["National symbols", ["The national flag", "The national anthem", "The Zimbabwe Bird"]],
-        ["Unhu/Ubuntu", ["Respect for elders", "Sharing and caring", "Good manners"]],
-        ["Transport and communication", ["Means of transport", "Road safety", "Ways of communicating"]],
-        ["Children's rights and responsibilities", ["My rights", "My responsibilities"]]
-      ],
-      "junior": [
-        ["Family and community", ["Extended family", "Kinship terms", "Family responsibilities"]],
-        ["Heritage", ["Heritage sites in Zimbabwe", "Great Zimbabwe", "Preserving our heritage"]],
-        ["National identity", ["National symbols", "National holidays", "Provinces of Zimbabwe"]],
-        ["Local government", ["Village and ward leadership", "Traditional leaders", "Councils"]],
-        ["Map work", ["Directions", "Simple maps and keys", "Map of Zimbabwe"]],
-        ["Resources", ["Natural resources", "Using resources wisely", "Wildlife conservation"]],
-        ["Religion and values", ["Religions in Zimbabwe", "Moral values", "Unhu/Ubuntu/Vumunhu"]],
-        ["Economic activities", ["Farming", "Mining", "Trade and markets"]],
-        ["Safety and disasters", ["Road safety", "Natural disasters", "Child protection"]]
-      ],
-      "upper": [
-        ["History of Zimbabwe", ["Early states: Great Zimbabwe, Mutapa, Rozvi", "Colonisation", "The liberation struggle", "Independence"]],
-        ["Governance", ["The Constitution of Zimbabwe", "Arms of government", "Elections and citizenship"]],
-        ["Heritage", ["National heroes", "Heritage sites and museums", "Indigenous knowledge systems"]],
-        ["Map work", ["Scale and distance", "Latitude and longitude", "Physical features of Zimbabwe"]],
-        ["Zimbabwe and the world", ["SADC", "African Union", "United Nations"]],
-        ["Economic development", ["Industry", "Tourism", "Entrepreneurship"]],
-        ["Human rights", ["Rights of the child", "Gender equality", "Responsibilities of citizens"]],
-        ["Environment", ["Land degradation", "Climate change", "Sustainable development"]],
-        ["Religion and morality", ["Religious tolerance", "Moral decision making", "Rites of passage"]]
-      ]
-    },
+  // ---------------- INDIGENOUS LANGUAGE ----------------
+  T["Indigenous Language"] = {
+    "infant": [
+      ["Listening/observing", ["Greetings and respect", "Family members and relationships", "Songs, rhymes and simple instructions"]],
+      ["Speaking/signing", ["Talking about pictures", "Telling news", "Riddles"]],
+      ["Pre-reading", ["Picture reading", "Sound recognition", "Visual discrimination"]],
+      ["Syllables and sounds", ["Vowels (a e i o u)", "Simple syllables", "Blending syllables into words"]],
+      ["Reading", ["Reading words", "Reading sentences", "Reading short stories"]],
+      ["Handwriting", ["Writing patterns", "Writing vowels and syllables", "Copying words and sentences"]],
+      ["Heritage and identity", ["Totems and clan names", "Traditional games", "Folk tales"]],
+      ["Writing/brailling", ["Writing words", "Writing sentences about pictures"]],
+      ["Oral literature", ["Children's songs and games", "Story telling"]]
+    ],
+    "junior": [
+      ["Listening/observing", ["Listening comprehension", "Following instructions", "Oral narration"]],
+      ["Speaking/signing", ["Conversation and etiquette", "Telling stories", "Language functions"]],
+      ["Reading", ["Reading passages", "Answering comprehension questions", "Reading for meaning"]],
+      ["Language structures", ["Noun classes", "Verbs and tenses", "Adjectives and descriptive words"]],
+      ["Vocabulary", ["Synonyms and opposites", "Proverbs", "Idioms"]],
+      ["Writing/brailling: composition", ["Narrative compositions", "Letters", "Descriptive writing"]],
+      ["Oral literature", ["Folk tales", "Riddles", "Praise poetry"]],
+      ["Heritage, patriotism and national identity", ["Traditional ceremonies", "Totems and taboos", "Unhu/Ubuntu/Vumunhu values"]],
+      ["Poetry", ["Reading poems", "Writing simple poems"]],
+      ["Writing/brailling: functional writing", ["Messages and notices", "Invitations"]]
+    ],
+    "upper": [
+      ["Listening/observing", ["Listening comprehension", "Interviews", "Speeches"]],
+      ["Speaking/signing", ["Debates", "Public speaking", "Drama"]],
+      ["Reading", ["Literal and inferential comprehension", "Summary", "Novels and short stories"]],
+      ["Language structures", ["Sentence structure", "Concords", "Tenses and moods", "Ideophones"]],
+      ["Vocabulary", ["Proverbs and idioms", "Riddles", "Figurative language"]],
+      ["Writing/brailling: composition", ["Narrative compositions", "Argumentative compositions", "Formal letters"]],
+      ["Literature", ["Poetry", "Drama", "Novels"]],
+      ["Heritage, patriotism and national identity", ["Marriage customs", "Rites of passage", "Traditional leadership"]],
+      ["Writing/brailling: functional writing", ["Reports", "Minutes", "Speeches"]],
+      ["Examination preparation", ["Comprehension practice", "Composition practice", "Language revision"]]
+    ]
+  };
 
-    "Agriculture": {
-      "infant": [
-        ["Plants around us", ["Food plants", "Planting seeds", "Watering plants"]],
-        ["Animals around us", ["Farm animals", "Caring for animals", "Animal products"]],
-        ["Our garden", ["Garden tools", "Keeping the garden clean"]],
-        ["Food", ["Foods from plants", "Foods from animals", "Traditional foods"]]
-      ],
-      "junior": [
-        ["Soil", ["Soil types", "Soil fertility", "Compost making"]],
-        ["Crop production", ["Land preparation", "Planting and spacing", "Weeding and watering", "Harvesting"]],
-        ["Horticulture", ["Vegetable gardening", "Nursery beds", "Transplanting"]],
-        ["Animal husbandry", ["Poultry keeping", "Rabbits", "Goats and cattle"]],
-        ["Pests and diseases", ["Common crop pests", "Natural pest control"]],
-        ["Farm tools", ["Identifying tools", "Care and safety of tools"]],
-        ["Food security", ["Storage of crops", "Food preservation", "Pfumvudza/Intwasa conservation farming"]],
-        ["Agri-business", ["Selling farm produce", "Record keeping"]]
-      ],
-      "upper": [
-        ["Soil science", ["Soil profile", "Soil conservation methods", "Fertilisers and manure"]],
-        ["Crop husbandry", ["Field crops: maize, small grains", "Crop rotation", "Irrigation methods"]],
-        ["Horticulture", ["Orchards", "Vegetable production", "Pest and disease control"]],
-        ["Livestock production", ["Poultry production", "Cattle management", "Animal health"]],
-        ["Conservation agriculture", ["Pfumvudza/Intwasa", "Mulching", "Water harvesting"]],
-        ["Farm management", ["Farm records", "Budgeting", "Marketing produce"]],
-        ["Agriculture and climate", ["Climate-smart agriculture", "Drought-tolerant crops"]],
-        ["Agricultural technology", ["Farm machinery", "ICT in agriculture"]]
-      ]
-    },
+  // ---------------- SCIENCE AND TECHNOLOGY (incl. Agriculture and ICT strands) ----------------
+  T["Science and Technology"] = {
+    "infant": [
+      ["Health and safety: my body", ["Parts of the body", "Sense organs", "Personal hygiene"]],
+      ["Health and safety: food and disease", ["Healthy foods", "Clean water", "Keeping our surroundings clean"]],
+      ["Plants and animals", ["Plants around us", "Domestic and wild animals", "Caring for plants and animals"]],
+      ["Materials", ["Materials around us", "Hard and soft materials", "Sorting materials"]],
+      ["Energy and fuels", ["Sources of light and heat", "Safety with fire"]],
+      ["Weather", ["Sunny, rainy, windy and cloudy days", "Seasons of Zimbabwe"]],
+      ["Water", ["Uses of water", "Saving water"]],
+      ["Design and technology", ["Tools at home", "Making toys from local materials"]],
+      ["ICT tools", ["Radio, TV, phones and computers", "Handling devices with care"]]
+    ],
+    "junior": [
+      ["Health and safety", ["Human body", "Nutrition", "Diseases", "Safety"]],
+      ["Materials and structures", ["Characteristics of materials", "Natural and man-made materials", "Tools", "Structures at home"]],
+      ["Energy and fuels", ["Energy and energy use", "Forms of fuel", "Safety with fuels"]],
+      ["Electronics", ["Electronic devices", "Using devices correctly", "Safety when using electricity"]],
+      ["Forces and magnets", ["Magnetic materials", "Magnetic force", "Pushes and pulls"]],
+      ["Design and technology", ["Principles and elements of design", "Tool design and models", "Making a model from local materials"]],
+      ["Water", ["Properties of water", "Pure and impure water", "Purifying water"]],
+      ["Weather and climate", ["Seasons of Zimbabwe", "Weather instruments", "Recording weather"]],
+      ["Soil, plants and animals", ["Local soils and their importance", "Plants in the local environment", "Uses of domestic animals"]],
+      ["Agriculture", ["Compost making", "Indigenous and exotic vegetables", "Farm implements"]],
+      ["ICT", ["Types of computers and peripherals", "Text input and file management", "Passwords and online safety"]],
+      ["Sustainable resource management", ["Conserving natural resources", "Soil erosion", "Waste management"]]
+    ],
+    "upper": [
+      ["Health and safety", ["Body systems", "Balanced diet", "Communicable diseases (malaria, cholera, TB, HIV and AIDS)", "First aid"]],
+      ["Materials and structures", ["Elements, mixtures and compounds", "Separating mixtures", "Strong structures"]],
+      ["Energy and fuels", ["Renewable and non-renewable energy", "Solar energy and biogas", "Energy conservation"]],
+      ["Electronics", ["Simple circuits", "Conductors and insulators", "Series and parallel circuits"]],
+      ["Forces and magnets", ["Types of forces", "Levers and pulleys", "Friction"]],
+      ["Design and technology", ["The design process", "Making a working model", "Testing and improving designs"]],
+      ["Water", ["The water cycle", "Water purification and storage", "Water harvesting"]],
+      ["Weather and climate", ["Elements of weather", "Climate change", "Weather-related disasters"]],
+      ["Soil, plants and animals", ["Soil profile and fertility", "Photosynthesis and plant nutrients", "Food chains and food webs"]],
+      ["Agriculture and agri-business", ["Climate and land use", "Field crops and conservation farming (Pfumvudza/Intwasa)", "Small livestock and apiculture", "Marketing farm produce"]],
+      ["ICT", ["Spreadsheets and databases", "Presentations and multimedia", "Cyber wellness, viruses and antivirus", "Search engines and e-mail"]],
+      ["Landforms and maps", ["Landforms of Zimbabwe", "Map reading", "The solar system"]],
+      ["Sustainable resource management", ["Pollution", "Deforestation and afforestation", "Recycling"]]
+    ]
+  };
 
-    "Visual and Performing Arts": {
-      "infant": [
-        ["Drawing and colouring", ["Free drawing", "Colouring within lines", "Primary colours"]],
-        ["Modelling", ["Modelling with clay", "Making toys"]],
-        ["Music", ["Singing songs", "Rhythm and clapping", "Traditional musical instruments"]],
-        ["Dance", ["Traditional dances", "Movement to music"]],
-        ["Drama", ["Role play", "Imitating animals"]],
-        ["Craft", ["Paper folding", "Collage", "Weaving with grass"]]
-      ],
-      "junior": [
-        ["Drawing and painting", ["Shading", "Colour mixing", "Painting landscapes"]],
-        ["Craft and design", ["Basketry and weaving", "Pottery", "Bead work"]],
-        ["Music", ["Singing in parts", "Playing mbira and marimba", "Composing simple songs"]],
-        ["Dance", ["Traditional dances of Zimbabwe", "Choreography"]],
-        ["Theatre", ["Drama and role play", "Puppetry"]],
-        ["Art appreciation", ["Zimbabwean stone sculpture", "Local artists"]]
-      ],
-      "upper": [
-        ["Drawing and painting", ["Perspective", "Still life", "Poster design"]],
-        ["Sculpture and craft", ["Stone and wood carving", "Textile design", "Recycled art"]],
-        ["Music", ["Music notation", "Ensemble performance", "Song writing"]],
-        ["Dance and theatre", ["Dance composition", "Script writing", "Stage performance"]],
-        ["Arts entrepreneurship", ["Selling art works", "Arts festivals"]],
-        ["Art appreciation", ["Art history of Zimbabwe", "Critiquing art works"]]
-      ]
-    },
+  // ---------------- SOCIAL SCIENCE (Heritage-Social Studies + Family, Religion and Moral Education) ----------------
+  T["Social Science"] = {
+    "ECD A": [
+      ["Identity: myself and my family", ["Myself and my family", "Myself and my friends", "Myself and my school"]],
+      ["Cultural heritage", ["Our language and dress", "Our food", "Respect and good manners"]],
+      ["My country", ["The National Anthem", "National colours and the National Flag"]],
+      ["Rights and responsibilities", ["Child protection at home and school", "Basic needs"]],
+      ["Shelter", ["Types of shelter", "Need for shelter"]],
+      ["Work and leisure", ["Work at home and school", "Indigenous and modern games"]],
+      ["Safety", ["Safety at home and school", "Fire and water safety"]]
+    ],
+    "ECD B": [
+      ["Identity: myself and my family", ["Myself and my family", "Family norms and values", "Roles of family members"]],
+      ["Cultural heritage", ["Norms and values: respect and hospitality", "Indigenous foods and utensils"]],
+      ["My country", ["National Anthem and School Pledge", "National Flag and colours"]],
+      ["Rights and responsibilities", ["Child protection", "Responsibilities of parents and children"]],
+      ["Shelter", ["Different types of shelter", "Basic reasons for shelter"]],
+      ["Social services", ["Responsibility tasks in the family", "Sharing and helping"]],
+      ["Transport and communication", ["Means of transport", "Road safety rules"]],
+      ["Work and leisure", ["Work at home and school", "Games we play"]]
+    ],
+    "1": [
+      ["Identity: family history and local heritage", ["Myself and my friends", "Relationships in the family", "Family norms and values"]],
+      ["Cultural heritage", ["Unhu/Ubuntu/Vumunhu", "Customs and common courtesies", "Security at home, community and school"]],
+      ["National history, sovereignty and governance", ["My country and its cultural groups", "National Anthem, colours and Flag", "National School Pledge"]],
+      ["Rights and responsibilities", ["Child protection", "Roles at home and school"]],
+      ["Shelter", ["Shelter at school and in the neighbourhood", "Shelter and heritage sites"]],
+      ["Social services and volunteerism", ["Helping the vulnerable in the family"]],
+      ["Production and consumption of goods", ["Sources of food", "Food production at home"]],
+      ["Transport and communication", ["Need for and types of transport", "Means of communication"]],
+      ["Work, leisure and safety", ["Use of leisure time", "Veld fires: causes and prevention"]],
+      ["Family and religion", ["Religion in the family", "Prayer and good behaviour"]]
+    ],
+    "2": [
+      ["Identity: family history and local heritage", ["Advantages of living in a family", "Relatives and family heroes", "Family and community relationships"]],
+      ["Cultural heritage", ["Important aspects of village and community", "Family socialisation", "School and family rules"]],
+      ["National history, sovereignty and governance", ["National Anthem and symbols", "National events and celebrations", "Cultural groups and languages"]],
+      ["Rights and responsibilities", ["Entitlements, rights and responsibilities of children", "Division of labour at home and school"]],
+      ["Shelter", ["Need for shelter", "Effects of family size on shelter"]],
+      ["Social services and volunteerism", ["The role of the community in helping the vulnerable"]],
+      ["Production and consumption of goods", ["Indigenous and modern ways of growing and storing food", "Indigenous methods of preserving food"]],
+      ["Transport and communication", ["Modes of transport", "Traffic rules", "Indigenous and modern communication"]],
+      ["Work, leisure and safety", ["Kinds of work in the community", "Floods and their effects"]],
+      ["Family and religion", ["Religion in the community", "Sacred places"]]
+    ],
+    "3": [
+      ["Identity: family history and local heritage", ["Family genealogies and family trees", "Family names and totems", "Purpose of the totem system", "Local heroes and heroines"]],
+      ["Cultural heritage", ["Friendship and relationships", "Family ceremonies and rituals", "Indigenous and modern children's games"]],
+      ["National history, sovereignty and governance", ["National events and celebrations", "Symbols of unity", "The need for rules and laws"]],
+      ["Entitlements, rights and responsibilities", ["Rights and responsibilities of children", "Gender equity", "Child protection"]],
+      ["Shelter", ["Functions of family buildings", "Materials used to make shelter"]],
+      ["Social services and volunteerism", ["Government as a social service provider", "Helping the needy"]],
+      ["Natural heritage: goods and services", ["Natural resources", "Food and cash crops", "Forms of wealth and barter trade"]],
+      ["Transport and communication", ["Workers in the transport industry", "Modern forms of communication"]],
+      ["Work and leisure", ["Occupations in the community", "Leisure facilities"]],
+      ["Religion and morals", ["Concept of religion", "Indigenous religion", "Moral values: honesty and respect"]],
+      ["Environmental issues", ["Deforestation", "Afforestation"]]
+    ],
+    "4": [
+      ["Identity: family history and local heritage", ["Roles and status of family members", "Family aspirations and gatherings", "Indigenous processing tools", "Local shrines and monuments"]],
+      ["Cultural heritage", ["Family ceremonies and rituals: birth, marriage and death", "Customs of different cultural groups", "Indigenous medicines and cultural practices"]],
+      ["National history, sovereignty and governance", ["The early people of Zimbabwe: Khoisan and Bantu", "Contribution of the early people to our heritage", "Local government: rural, urban and metropolitan", "Roles of village head, headman, chief and councillor"]],
+      ["Entitlements, rights and responsibilities", ["Child protection in the community", "Substance abuse", "Rules and laws that protect children"]],
+      ["Shelter", ["Indigenous forms of shelter", "Shelter in other countries"]],
+      ["Social services and volunteerism", ["Local social service providers and their functions"]],
+      ["Natural heritage: goods and services", ["Conservation of natural resources", "Types of industries", "Banking"]],
+      ["Transport and communication", ["Increasing need for transport", "Major roads and railways in Zimbabwe"]],
+      ["Work and leisure", ["Reasons for work", "Sport and arts as forms of work"]],
+      ["Religion and morals", ["Christianity", "Islam and other religions", "Conflict and conflict management"]],
+      ["Environmental issues", ["Drought: causes and mitigation", "Pollution"]]
+    ],
+    "5": [
+      ["Identity: family history and local heritage", ["Types of family: nuclear, polygamous, child-headed, one-parent", "Family and the surrounding community", "Human migration", "Languages and cultures in Zimbabwe"]],
+      ["Cultural heritage", ["Rites of passage for boys and girls", "Heirship within the family", "Children's games"]],
+      ["National history, sovereignty and governance", ["Pre-colonial kingdoms: Mutapa, Rozvi and Ndebele", "Effects of first contact with Europeans", "Development of provinces"]],
+      ["Entitlements, rights and responsibilities", ["The rights of the child", "Citizenship: rights and responsibilities", "Abuse and reporting abuse"]],
+      ["Shelter", ["Shelter and heritage sites", "Health and safety in shelter designs"]],
+      ["Social services and volunteerism", ["Prominent people and organisations in voluntary work"]],
+      ["Natural heritage: goods and services", ["Productive sectors: agriculture, mining, fishing", "Income, expenditure and budgeting", "Enterprise skills and self-reliance"]],
+      ["Transport and communication", ["Development of transport and communication", "Ports and links with other countries"]],
+      ["Work and leisure", ["Employment creation in Zimbabwe", "Work and leisure in the past and present"]],
+      ["Religion and health", ["Religion and abuse", "Religion and gender", "Healthy living"]],
+      ["Environmental issues", ["Environmental conservation", "Disaster risk management"]]
+    ],
+    "6": [
+      ["Identity: family history and local heritage", ["Clans of Zimbabwe", "Cultural values of motherhood and fatherhood", "Significance of customs, beliefs, folklore, songs and dances"]],
+      ["Cultural heritage", ["Courtship practices of different cultural groups", "Marriage: civil and customary", "Age of consent"]],
+      ["National history, sovereignty and governance", ["Systems of governance: egalitarian, autocracy, democracy", "Structures and functions of central government", "Colonisation of Zimbabwe", "First Chimurenga/Umvukela"]],
+      ["Entitlements, rights and responsibilities", ["The law-making process in Zimbabwe", "Gender stereotypes and equity in the workplace", "Role of the police and judiciary"]],
+      ["Shelter", ["Development of settlements in Zimbabwe", "Siting of shelter in urban and rural areas"]],
+      ["Social services and volunteerism", ["Provision of social services in Zimbabwe", "Government departments and institutions"]],
+      ["Natural heritage: goods and services", ["Land as a basic means of production", "Manufacturing and distribution of goods"]],
+      ["Transport and communication", ["Importance of transport, communication and ICT", "Transporting goods by rail, road, air and sea"]],
+      ["Work and leisure", ["Enterprise skills", "Tourism in Zimbabwe", "Occupational safety"]],
+      ["Religion, morals and values", ["Religions of Africa", "Religion and sexuality", "Religion, HIV and AIDS"]],
+      ["Environmental issues", ["Poverty", "HIV and AIDS", "ICT development"]]
+    ],
+    "7": [
+      ["Identity: family history and local heritage", ["Marriage relationships", "Different languages and cultures of Zimbabwe", "Custodians of culture", "Preservation of heritage sites"]],
+      ["Cultural heritage", ["Healthy boy–girl relationships", "Effects of age on marriage and population growth", "Child bearing"]],
+      ["National history, sovereignty and governance", ["Second Chimurenga/Umvukela and sovereignty", "Independence and self-governance", "The Land Reform Programme", "Zimbabwe in regional and international organisations"]],
+      ["Entitlements, rights and responsibilities", ["Elections", "Ownership of property and inheritance", "Consumer rights", "Gender-based protection"]],
+      ["Shelter", ["Problems and solutions to shortages of shelter", "Ways of acquiring accommodation"]],
+      ["Social services and volunteerism", ["Voluntary and humanitarian organisations", "Participation in voluntary work"]],
+      ["Natural heritage: goods and services", ["National strategic reserves", "Imports and exports", "Indigenous and contemporary food preservation"]],
+      ["Transport and communication", ["Choice of mode of transport", "Maps and charts for travel", "Disasters in the transport industry"]],
+      ["Work and leisure", ["Human capital development", "Self-reliance and employment creation", "Protection of workers' rights"]],
+      ["Religion, morals and values", ["Religions of the world", "National value systems", "Religion, technology and enterprise"]],
+      ["Environmental issues", ["Desertification: causes, effects and solutions", "Pollution: causes, effects and solutions"]],
+      ["Revision and examination preparation", ["Heritage and identity revision", "Governance and rights revision", "Past examination papers"]]
+    ]
+  };
 
-    "Physical Education": {
-      "infant": [
-        ["Body awareness", ["Body parts and movement", "Balance"]],
-        ["Locomotor skills", ["Walking, running, hopping", "Skipping and jumping"]],
-        ["Manipulative skills", ["Throwing and catching", "Kicking a ball"]],
-        ["Traditional games", ["Nhodo/Amagenda", "Dunhu/Skipping games"]],
-        ["Health and safety", ["Warm up and cool down", "Safety during play"]],
-        ["Mass displays", ["Simple formations", "Rhythmic movement"]]
-      ],
-      "junior": [
-        ["Athletics", ["Sprints", "Relays", "Long jump"]],
-        ["Ball games", ["Soccer skills", "Netball skills", "Volleyball basics"]],
-        ["Gymnastics", ["Rolls", "Balances", "Simple sequences"]],
-        ["Traditional games", ["Rules of traditional games", "Playing traditional games"]],
-        ["Health and fitness", ["Fitness tests", "Healthy lifestyles"]],
-        ["Mass displays", ["Formations", "Display routines"]]
-      ],
-      "upper": [
-        ["Athletics", ["Middle distance running", "High jump", "Shot put"]],
-        ["Ball games", ["Soccer tactics", "Netball tactics", "Basketball basics"]],
-        ["Gymnastics", ["Vaults", "Routines"]],
-        ["Fitness and wellness", ["Components of fitness", "Nutrition for sport", "First aid in sport"]],
-        ["Officiating", ["Rules and refereeing", "Fair play"]],
-        ["Mass displays", ["Choreographed routines", "Rehearsals and performance"]]
-      ]
-    },
-
-    "Information and Communication Technology": {
-      "infant": [
-        ["ICT tools around us", ["Radio, TV and phones", "Computers and tablets"]],
-        ["Using devices safely", ["Handling devices with care", "Screen time"]],
-        ["Parts of a computer", ["Monitor, keyboard and mouse", "Switching on and off"]],
-        ["Using the mouse and keyboard", ["Clicking and dragging", "Typing letters"]]
-      ],
-      "junior": [
-        ["Computer hardware", ["Input devices", "Output devices", "Storage devices"]],
-        ["Operating a computer", ["Starting and shutting down", "Files and folders"]],
-        ["Word processing", ["Typing text", "Formatting text", "Saving and printing"]],
-        ["Drawing programs", ["Drawing shapes", "Colouring pictures"]],
-        ["The internet", ["What is the internet", "Online safety"]],
-        ["Coding", ["Sequences and instructions", "Simple block coding"]]
-      ],
-      "upper": [
-        ["Computer systems", ["Hardware and software", "Care and maintenance"]],
-        ["Word processing", ["Tables and images", "Creating documents"]],
-        ["Spreadsheets", ["Entering data", "Simple formulas", "Charts"]],
-        ["Presentations", ["Creating slides", "Presenting"]],
-        ["Internet and email", ["Searching for information", "Email", "Cyber safety and digital citizenship"]],
-        ["Programming", ["Algorithms", "Block coding projects"]]
-      ]
-    },
-
-    "Family, Religion and Moral Education": {
-      "infant": [
-        ["My family", ["Family members", "Love in the family"]],
-        ["Good behaviour", ["Saying thank you and sorry", "Sharing", "Obedience"]],
-        ["Religious stories", ["Stories of creation", "Stories of kindness"]],
-        ["Special days", ["Religious festivals", "Family celebrations"]]
-      ],
-      "junior": [
-        ["The family", ["Roles of family members", "Family values"]],
-        ["Religions in Zimbabwe", ["African Traditional Religion", "Christianity", "Islam and other religions"]],
-        ["Moral values", ["Honesty", "Respect", "Responsibility"]],
-        ["Sacred places and practices", ["Places of worship", "Prayer and rituals"]],
-        ["Unhu/Ubuntu/Vumunhu", ["Caring for others", "Community service"]],
-        ["Conflict resolution", ["Causes of conflict", "Peaceful resolution"]]
-      ],
-      "upper": [
-        ["Family and society", ["Marriage and family life", "Child rights and abuse prevention"]],
-        ["Comparative religion", ["Beliefs about God", "Religious leaders", "Religious tolerance"]],
-        ["Moral issues", ["Drug and substance abuse", "Corruption", "Peer pressure"]],
-        ["Rites of passage", ["Birth rituals", "Initiation", "Death and burial customs"]],
-        ["Leadership and service", ["Qualities of a good leader", "Service to the community"]],
-        ["Values for life", ["Integrity", "Self-control", "Decision making"]]
-      ]
-    }
+  // ---------------- PHYSICAL EDUCATION AND ARTS (PE, Sport, Mass Displays, Visual and Performing Arts) ----------------
+  T["Physical Education and Arts"] = {
+    "infant": [
+      ["Human body", ["Parts of the human body", "Left and right orientation"]],
+      ["Safety and health", ["Safety rules in and around the playing area", "Play to keep healthy and fit", "Personal hygiene and eating habits"]],
+      ["Balances and locomotion", ["Static and dynamic balances", "Walking, running, hopping and skipping"]],
+      ["Coordination and game skills", ["Throwing and catching", "Kicking and striking", "Traditional games"]],
+      ["Kids athletics and aquatics", ["Running and jumping games", "Water safety"]],
+      ["Mass displays", ["Simple formations", "Rhythmic movement to music"]],
+      ["Visual arts", ["Drawing and colouring", "Modelling with clay", "Collage and weaving"]],
+      ["Performing arts", ["Singing and rhythm", "Traditional dances", "Role play and drama"]],
+      ["History and culture in the arts", ["Traditional musical instruments", "Our songs and dances"]]
+    ],
+    "junior": [
+      ["Physical education: human body and health", ["Body parts and fitness", "Safety and health in sport", "Healthy eating"]],
+      ["Kids athletics", ["Sprints and relays", "Jumps", "Throws"]],
+      ["Game skills: invasion games", ["Soccer skills", "Netball skills", "Handball skills"]],
+      ["Game skills: net, striking and target games", ["Volleyball basics", "Cricket and rounders", "Target and traditional games"]],
+      ["Educational gymnastics", ["Rolls", "Balances", "Simple sequences"]],
+      ["Aquatic skills", ["Water safety", "Floating and gliding"]],
+      ["Mass displays", ["Music for displays", "Background art", "Arena acts and formations"]],
+      ["Visual arts: the creative process", ["Drawing and shading", "Colour mixing and painting", "Craft: basketry, pottery and beadwork"]],
+      ["Performing arts: the creative process and performance", ["Singing and instruments (mbira, marimba, drums)", "Traditional dances of Zimbabwe", "Drama and role play"]],
+      ["Aesthetic values and appreciation", ["Zimbabwean stone sculpture and crafts", "Appreciating local artists"]]
+    ],
+    "upper": [
+      ["Physical education: fitness and wellness", ["Components of fitness", "Nutrition for sport", "First aid in sport"]],
+      ["Kids athletics", ["Middle-distance running", "High jump and long jump", "Shot put"]],
+      ["Game skills: invasion games", ["Soccer tactics", "Netball tactics", "Basketball basics"]],
+      ["Game skills: net, striking, target and adventure games", ["Volleyball", "Cricket and softball", "Adventure and outdoor games"]],
+      ["Educational gymnastics", ["Vaults", "Sequences and routines"]],
+      ["Officiating and fair play", ["Rules and refereeing", "Sportsmanship"]],
+      ["Mass displays", ["Choreographed routines", "Background art", "Rehearsals and performance"]],
+      ["Visual arts", ["Perspective drawing and still life", "Poster and textile design", "Stone and wood carving, recycled art"]],
+      ["Performing arts", ["Music notation and ensemble performance", "Dance composition", "Script writing and stage performance"]],
+      ["Aesthetic values, history and arts enterprise", ["Art history of Zimbabwe", "Critiquing art works", "Selling art works and arts festivals"]]
+    ]
   };
 
   const METHODS = {
-    "Mathematics": ["Demonstration", "Discovery", "Question and answer", "Group work", "Problem solving", "Games and puzzles", "Explanation", "Individual practice", "Use of concrete objects"],
-    "English": ["Discussion", "Role play", "Question and answer", "Reading aloud", "Group work", "Dramatisation", "Story telling", "Explanation", "Pair work", "Dictation"],
-    "Indigenous Language": ["Discussion", "Story telling", "Role play", "Question and answer", "Song and recitation", "Group work", "Dramatisation", "Reading aloud"],
-    "Science and Technology": ["Experimentation", "Observation", "Demonstration", "Field trip", "Discussion", "Group work", "Project work", "Question and answer"],
-    "Heritage-Social Studies": ["Discussion", "Field trip", "Resource person", "Role play", "Story telling", "Question and answer", "Group work", "Research"],
-    "Agriculture": ["Practical work", "Demonstration", "Field trip", "Discussion", "Project work", "Observation", "Resource person"],
-    "Visual and Performing Arts": ["Demonstration", "Practical work", "Performance", "Exhibition", "Group work", "Imitation", "Discussion"],
-    "Physical Education": ["Demonstration", "Drills", "Practice", "Games", "Peer coaching", "Whole–part–whole"],
-    "Information and Communication Technology": ["Demonstration", "Hands-on practice", "Pair work", "Discussion", "Project work", "Explanation"],
-    "Family, Religion and Moral Education": ["Discussion", "Story telling", "Role play", "Resource person", "Case studies", "Question and answer", "Debate"]
+    "Mathematics": ["Demonstration", "Discovery", "Question and answer", "Group work", "Problem solving", "Games and puzzles", "Explanation", "Individual practice", "Use of concrete objects", "Field tour"],
+    "English Language": ["Discussion", "Role play", "Question and answer", "Reading aloud", "Group work", "Dramatisation", "Story telling", "Explanation", "Pair work", "Dictation"],
+    "Indigenous Language": ["Discussion", "Story telling", "Role play", "Question and answer", "Song and recitation", "Group work", "Dramatisation", "Reading aloud", "Resource person"],
+    "Science and Technology": ["Experimentation", "Observation", "Demonstration", "Field tour", "Discussion", "Group work", "Project-based learning", "Question and answer", "E-learning"],
+    "Social Science": ["Discussion", "Field tour", "Resource person", "Role play", "Story telling", "Question and answer", "Group work", "Research", "Case studies", "Debate"],
+    "Physical Education and Arts": ["Demonstration", "Drills", "Practice", "Games", "Peer coaching", "Whole–part–whole", "Performance", "Exhibition", "Imitation"]
   };
 
   const MEDIA = {
-    "Mathematics": ["Counters", "Bottle tops", "Number charts", "Abacus", "Flash cards", "Rulers and metre rule", "Shape cut-outs", "Real money / play money", "Clock face", "Bundles of sticks", "Measuring containers", "Scale", "Chalkboard illustrations"],
-    "English": ["Flash cards", "Picture charts", "Story books", "Word cards", "Charts", "Learner's Book", "Dictionary", "Sentence strips", "Newspapers", "Realia"],
+    "Mathematics": ["Counters", "Bottle tops", "Number charts", "Abacus", "Flash cards", "Rulers and metre rule", "Shape cut-outs", "Real or play money", "Clock face", "Bundles of sticks", "Measuring containers", "Scale", "Calculators", "Graph charts"],
+    "English Language": ["Flash cards", "Picture charts", "Story books", "Word cards", "Learner's Book", "Dictionary", "Sentence strips", "Newspapers", "Radio / audio recordings", "Realia"],
     "Indigenous Language": ["Flash cards", "Picture charts", "Story books", "Syllable charts", "Realia", "Learner's Book", "Resource person", "Traditional artefacts"],
-    "Science and Technology": ["Specimens", "Charts", "Realia", "Magnifying glass", "Batteries, wires and bulbs", "Containers and water", "Local materials", "Models", "Thermometer"],
-    "Heritage-Social Studies": ["Pictures", "Maps", "Charts", "Artefacts", "National flag", "Resource person", "Newspapers", "Globe"],
-    "Agriculture": ["Garden tools", "Seeds", "Soil samples", "Charts", "Manure", "Watering cans", "School garden", "Specimens"],
-    "Visual and Performing Arts": ["Crayons and paints", "Clay", "Drawing paper", "Musical instruments", "Costumes", "Local materials", "Pictures of artworks", "Audio player"],
-    "Physical Education": ["Balls", "Whistle", "Cones and markers", "Skipping ropes", "Bean bags", "Hoops", "Stopwatch"],
-    "Information and Communication Technology": ["Computer / tablet", "Smartphone", "Projector", "Keyboard charts", "Worksheets", "Charts"],
-    "Family, Religion and Moral Education": ["Pictures", "Charts", "Religious texts", "Resource person", "Case-study cards", "Story books"]
+    "Science and Technology": ["Specimens", "Charts", "Realia", "Magnifying glass", "Batteries, wires and bulbs", "Containers and water", "Local materials", "Models", "Thermometer", "Garden tools", "Computer / tablet"],
+    "Social Science": ["Pictures", "Maps", "Charts", "Artefacts", "National Flag", "Resource person", "Newspapers", "Globe", "Videos", "Religious texts"],
+    "Physical Education and Arts": ["Balls", "Whistle", "Cones and markers", "Skipping ropes", "Bean bags", "Hoops", "Crayons and paints", "Clay", "Musical instruments", "Costumes", "Audio player"]
   };
 
   const OBJECTIVES = {
-    "Mathematics": ["explain the concept of {s}", "solve problems involving {s}", "use {s} in real-life situations", "demonstrate {s} using concrete objects", "complete written exercises on {s}", "identify and describe {s}"],
-    "English": ["listen and respond appropriately to {s}", "read and talk about {s}", "use correct language when dealing with {s}", "write sentences/paragraphs on {s}", "identify examples of {s}", "demonstrate understanding of {s} through activities"],
-    "Indigenous Language": ["talk about {s} confidently", "read and answer questions on {s}", "use correct language structures in {s}", "write about {s}", "appreciate cultural values found in {s}"],
-    "Science and Technology": ["identify and describe {s}", "carry out simple investigations on {s}", "explain the importance of {s}", "record observations on {s}", "relate {s} to everyday life"],
-    "Heritage-Social Studies": ["describe {s}", "explain the importance of {s}", "appreciate their heritage through {s}", "discuss {s} in groups", "relate {s} to their community"],
-    "Agriculture": ["describe {s}", "carry out practical activities on {s}", "explain the importance of {s}", "demonstrate safe practices during {s}"],
-    "Visual and Performing Arts": ["demonstrate skills in {s}", "create work based on {s}", "appreciate {s}", "perform/display {s} to others"],
-    "Physical Education": ["demonstrate skills in {s}", "perform {s} safely", "work cooperatively during {s}", "explain the importance of {s} for health"],
-    "Information and Communication Technology": ["identify {s}", "demonstrate {s} on a device", "use {s} safely and responsibly", "explain the uses of {s}"],
-    "Family, Religion and Moral Education": ["discuss {s}", "explain the values in {s}", "demonstrate good behaviour related to {s}", "appreciate different views on {s}"]
+    "Mathematics": ["explain the concept of {s}", "solve problems involving {s}", "use {s} in real-life situations", "demonstrate {s} using concrete objects", "complete written exercises on {s} accurately", "identify and describe {s}"],
+    "English Language": ["listen and respond appropriately to {s}", "read and talk about {s}", "use correct language when dealing with {s}", "write correctly about {s}", "identify examples of {s}", "demonstrate understanding of {s} through activities"],
+    "Indigenous Language": ["talk about {s} confidently", "read and answer questions on {s}", "use correct language structures in {s}", "write about {s}", "appreciate heritage values found in {s}"],
+    "Science and Technology": ["identify and describe {s}", "carry out simple investigations on {s}", "explain the importance of {s}", "record and present observations on {s}", "relate {s} to everyday life", "design or make a simple device related to {s}"],
+    "Social Science": ["describe {s}", "explain the importance of {s}", "appreciate their heritage through {s}", "discuss {s} in groups", "relate {s} to their family and community", "demonstrate values learnt from {s}"],
+    "Physical Education and Arts": ["demonstrate skills in {s}", "perform {s} safely", "work cooperatively during {s}", "create work based on {s}", "appreciate {s}", "explain the importance of {s} for health and culture"]
   };
 
   const COMPETENCIES = ["Critical thinking", "Problem solving", "Communication", "Collaboration", "Creativity",
-    "Leadership", "Technological skills", "Heritage appreciation", "Unhu/Ubuntu/Vumunhu", "Self-management", "Numeracy", "Literacy"];
+    "Leadership", "Technology and innovation", "Heritage appreciation", "Unhu/Ubuntu/Vumunhu", "Self-management",
+    "Decision making", "Enterprise", "Patriotism"];
 
   const PROVINCES = ["Bulawayo", "Harare", "Manicaland", "Mashonaland Central", "Mashonaland East",
     "Mashonaland West", "Masvingo", "Matabeleland North", "Matabeleland South", "Midlands"];
@@ -442,6 +492,14 @@ window.NOMA_DATA = (function () {
     evening: ["Manheru", "Lihlwile", "Good evening"]
   };
 
+  // Older saved schemes used these names; map them onto the 2024 learning areas.
+  const LEGACY = {
+    "English": "English Language", "Heritage-Social Studies": "Social Science",
+    "Family, Religion and Moral Education": "Social Science", "Agriculture": "Science and Technology",
+    "Information and Communication Technology": "Science and Technology",
+    "Visual and Performing Arts": "Physical Education and Arts", "Physical Education": "Physical Education and Arts"
+  };
+
   function band(grade) {
     if (/ECD/.test(grade) || grade === "1" || grade === "2") return "infant";
     if (grade === "3" || grade === "4" || grade === "5") return "junior";
@@ -449,11 +507,10 @@ window.NOMA_DATA = (function () {
   }
 
   function topicsFor(subject, grade) {
-    const s = TOPICS[subject];
+    const s = T[LEGACY[subject] || subject];
     if (!s) return [];
-    const key = /ECD/.test(grade) ? "ECD" : grade;
-    return s[key] || s[band(grade)] || (key === "ECD" ? s["1"] : null) || [];
+    return s[grade] || s[band(grade)] || (/ECD/.test(grade) ? s["ECD B"] || s["1"] : null) || [];
   }
 
-  return { GRADES, LANGUAGES, SUBJECTS, TOPICS, METHODS, MEDIA, OBJECTIVES, COMPETENCIES, PROVINCES, GREETINGS, band, topicsFor };
+  return { GRADES, LANGUAGES, SUBJECTS, SUBJECT_INFO, TOPICS: T, METHODS, MEDIA, OBJECTIVES, COMPETENCIES, PROVINCES, GREETINGS, LEGACY, band, topicsFor };
 })();

@@ -17,9 +17,15 @@
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const fmt = (d) => { if (typeof d === "string") d = parse(d); return d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear(); };
+  const fmtShort = (d) => { if (typeof d === "string") d = parse(d); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + String(d.getFullYear()).slice(2); };
   const today = () => iso(new Date());
   const gradeLabel = (g) => (/ECD/.test(g) ? g : "Grade " + g);
+  const canon = (s) => D.LEGACY[s] || s;
   const subjectLabel = (s) => (s.subject === "Indigenous Language" && s.language ? s.language : s.subject);
+  const teacherName = () => ((S.profile.title ? S.profile.title + " " : "") + (S.profile.name || "")).trim();
+  const classLabel = (g) => gradeLabel(g || S.profile.grade) + (S.profile.className && (g || S.profile.grade) === S.profile.grade ? " (" + S.profile.className + ")" : "");
+  const levelLabel = (g) => (D.band(g) === "infant" ? "Infant ECD A – Grade 2" : "Junior Grade 3 – 7");
+  const slug = (s) => String(s).replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   function rng(seed) { let a = hash(seed); return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -36,7 +42,7 @@
   }
   function defaultTimetable() {
     return {
-      periods: ["07:30–08:00", "08:00–08:35", "08:35–09:10", "09:10–09:45", "09:45–10:15 Break", "10:15–10:50", "10:50–11:25", "11:25–12:00", "12:00–12:35"],
+      periods: ["07:30–08:00", "08:00–08:30", "08:30–09:00", "09:00–09:30", "09:30–10:00", "10:00–10:30 Break", "10:30–11:00", "11:00–11:30", "11:30–12:00", "12:00–12:30"],
       cells: {}
     };
   }
@@ -45,11 +51,26 @@
     return {
       profile: { title: "", name: "", school: "", district: "", province: "", grade: "4", className: "", head: "" },
       year: y, terms: defaultTerms(y), schemes: [], lessons: [], learners: [], attendance: {}, assessments: [],
-      timetable: defaultTimetable(), customTopics: {}, comments: {}, onboarded: false
+      timetable: defaultTimetable(), customTopics: {}, comments: {}, onboarded: false, version: 2
     };
   }
+  function migrate(s) {
+    (s.schemes || []).forEach((sc) => { sc.subject = canon(sc.subject); });
+    (s.assessments || []).forEach((a) => { a.subject = canon(a.subject); });
+    (s.lessons || []).forEach((l) => {
+      if (l.steps && l.steps.length && l.steps[0].teacher !== undefined) {
+        l.steps = [{ stage: "Introduction", time: "5 min", content: l.sub || "", organisation: l.intro || "", coaching: "" }]
+          .concat(l.steps.map((st, i) => ({ stage: "Step " + (i + 1), time: "", content: "", organisation: "Teacher: " + (st.teacher || "") + "\nLearners: " + (st.learner || ""), coaching: "" })))
+          .concat([{ stage: "Conclusion", time: "5 min", content: "", organisation: l.conclusion || "", coaching: "" }]);
+      }
+      if (l.refs && !l.som) l.som = l.refs;
+      if (l.evaluation && l.strengths == null) { l.strengths = ""; l.weaknesses = ""; l.wayForward = ""; }
+    });
+    s.version = 2;
+    return s;
+  }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === "object") return Object.assign(defaults(), s); } catch (e) { /* ignore */ }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === "object") return migrate(Object.assign(defaults(), s)); } catch (e) { /* ignore */ }
     return defaults();
   }
   let S = load();
@@ -62,7 +83,8 @@
   window.addEventListener("pagehide", () => save(true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(true); });
 
-  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2400); }
+  window.nomaToast = toast;
 
   // ---------- term logic ----------
   function termWeeks(t) {
@@ -84,6 +106,7 @@
     for (let i = 0; i < 3; i++) { const t = S.terms[i]; if (t && dateStr < t.start) return { term: i + 1, inTerm: false, startsIn: Math.ceil((parse(t.start) - parse(dateStr)) / 864e5) }; }
     return { term: 3, inTerm: false };
   }
+  function thisFriday() { const d = new Date(); const day = d.getDay(); return iso(addDays(d, day === 6 ? -1 : day === 0 ? -2 : 5 - day)); }
 
   // ---------- scheme generation ----------
   function topicsFor(subject, grade) {
@@ -91,24 +114,26 @@
     if (custom && custom.length) return custom;
     return D.topicsFor(subject, grade);
   }
-  function aimsFor(subject) {
-    return "Learners should be helped to:\n1. develop knowledge, skills and values in " + subject + ".\n2. apply what they learn to everyday life in their homes and communities.\n3. appreciate their heritage and develop Unhu/Ubuntu/Vumunhu.\n4. develop critical thinking, problem solving, communication and collaboration skills.";
-  }
+  function aimsFor(subject) { return ((D.SUBJECT_INFO[canon(subject)] || {}).aims || []).join("\n"); }
   function objectivesFor(subject, sub, r) {
-    const pool = D.OBJECTIVES[subject] || D.OBJECTIVES["Heritage-Social Studies"];
+    const pool = D.OBJECTIVES[canon(subject)] || D.OBJECTIVES["Social Science"];
     const s = sub.charAt(0).toLowerCase() + sub.slice(1);
     return "By the end of the week learners should be able to:\n" + pick(pool, 3, r).map((o, i) => (i + 1) + ". " + o.replace("{s}", s)).join("\n");
   }
-  function makeRow(subject, grade, topic, subs, weekEnding, r) {
-    const media = D.MEDIA[subject] || D.MEDIA["English"];
-    const methods = D.METHODS[subject] || D.METHODS["English"];
+  function somFor(subject, grade, language) {
+    const name = subject === "Indigenous Language" && language ? language : subject;
+    return name + " Syllabus (MoPSE) p. __\n" + gradeLabel(grade) + " Learner's Book p. __\nTeacher's Guide";
+  }
+  function makeRow(subject, grade, topic, subs, weekEnding, r, language) {
+    const media = D.MEDIA[canon(subject)] || D.MEDIA["English Language"];
+    const methods = D.METHODS[canon(subject)] || D.METHODS["English Language"];
     return {
       id: uid(), weekEnding, topic, content: subs.join("; "),
       objectives: objectivesFor(subject, subs[0] || topic, r),
       competencies: pick(D.COMPETENCIES, 3, r).join(", "),
-      methods: pick(methods, 3, r).join(", "),
+      methods: pick(methods, 3, r).join(", ") + ", Individual written work",
       media: pick(media, 3, r).join(", "),
-      refs: subject + " Syllabus (" + gradeLabel(grade) + "), MoPSE\n" + gradeLabel(grade) + " Learner's Book, pp. ___\nTeacher's Guide",
+      refs: somFor(subject, grade, language),
       evaluation: ""
     };
   }
@@ -126,70 +151,59 @@
     const revision = weeks.length >= 4 ? 1 : 0;
     const teach = weeks.length - revision;
     const buckets = Array.from({ length: Math.max(teach, 0) }, () => []);
-    units.forEach((u, k) => buckets[Math.min(teach - 1, Math.floor((k * teach) / units.length))].push(u));
-    let lastTaught = units.length ? [units[0]] : [];
+    if (units.length) units.forEach((u, k) => buckets[Math.min(teach - 1, Math.floor((k * teach) / units.length))].push(u));
+    let lastTaught = units.length ? [units[0]] : [{ topic: "Topic", sub: "Topic work" }];
     for (let i = 0; i < teach; i++) {
       const consolidate = !buckets[i].length;
       const slice = consolidate ? lastTaught : buckets[i];
       if (!consolidate) lastTaught = slice;
       const topics = Array.from(new Set(slice.map((u) => u.topic)));
       const subs = slice.map((u) => u.sub);
-      const row = makeRow(subject, grade, topics.join(" / ") || "Topic", subs.length ? subs : ["Topic work"], weeks[i], r);
+      const row = makeRow(subject, grade, topics.join(" / "), subs, weeks[i], r, language);
       if (consolidate) { row.content = "Consolidation, practice and remediation: " + row.content; row.methods = "Remedial work, Enrichment activities, " + row.methods; }
       rows.push(row);
     }
     if (revision) {
       rows.push({
         id: uid(), weekEnding: weeks[weeks.length - 1], topic: "Revision and end of term assessment",
-        content: "Revision of the term's work; end of term tests; marking and feedback; remedial work.",
+        content: "Revision of the term's work; end of term tests; marking, feedback and remediation.",
         objectives: "By the end of the week learners should be able to:\n1. answer questions on the term's work confidently.\n2. identify and correct their own errors.\n3. demonstrate mastery of the term's concepts.",
         competencies: "Critical thinking, Problem solving, Self-management", methods: "Revision exercises, Testing, Group discussion, Remediation",
-        media: "Past test papers, Worksheets, Charts", refs: subject + " Syllabus (" + gradeLabel(grade) + "), MoPSE", evaluation: ""
+        media: "Test papers, Worksheets, Charts", refs: somFor(subject, grade, language), evaluation: ""
       });
     }
     return {
       id: uid(), grade, subject, language: subject === "Indigenous Language" ? language : "", term, year: S.year,
-      aims: aimsFor(subject === "Indigenous Language" && language ? language : subject), rows, created: Date.now(), updated: Date.now()
+      aims: aimsFor(subject), rows, created: Date.now(), updated: Date.now()
     };
   }
 
   function lessonFromRow(scheme, row) {
-    const r = rng(row.id + "lp");
-    const subs = (row.content || row.topic).split(/;\s*/);
-    const sub = subs[0].replace(/^Consolidation, practice and remediation:\s*/, "");
-    const media = (row.media || "").split(/,\s*/);
-    const intros = [
-      "Teacher reviews the previous lesson through oral questions, then introduces " + sub + " using " + (media[0] || "a chart") + ".",
-      "Teacher sings a song / tells a short story related to " + sub + " and asks learners what they already know.",
-      "Teacher shows learners " + (media[0] || "a picture") + " and asks them to talk about it, leading to " + sub + "."
-    ];
+    const subs = (row.content || row.topic).replace(/^Consolidation, practice and remediation:\s*/, "").split(/;\s*/);
+    const sub = subs[0];
+    const media = (row.media || "").split(/,\s*/).filter(Boolean);
     const g = scheme.grade;
+    const infant = D.band(g) === "infant";
     return {
-      id: uid(), schemeId: scheme.id, date: today(), time: /ECD|^1$|^2$/.test(g) ? "30 minutes" : "35 minutes",
+      id: uid(), schemeId: scheme.id, date: today(), time: infant ? "30 minutes" : "30 minutes",
       grade: g, subject: subjectLabel(scheme), topic: row.topic, sub,
+      som: (row.refs || "").split("\n").slice(0, 2).join("; "), media: row.media || "",
+      assumed: "Learners have some knowledge of " + sub.charAt(0).toLowerCase() + sub.slice(1) + " from everyday life and previous lessons.",
       objectives: (row.objectives || "").replace("By the end of the week", "By the end of the lesson"),
-      competencies: row.competencies || "", media: row.media || "", refs: row.refs || "",
-      intro: intros[Math.floor(r() * intros.length)],
+      competencies: row.competencies || "",
       steps: [
-        { teacher: "Explains and demonstrates " + sub + " using " + (media.slice(0, 2).join(" and ") || "teaching aids") + ". Asks probing questions.", learner: "Observe, listen and answer questions. Give their own examples." },
-        { teacher: "Groups learners and gives each group a task on " + sub + ". Moves around assisting groups.", learner: "Work in groups, discuss and complete the task. Report back to the class." },
-        { teacher: "Gives a written exercise. Marks as learners work and assists those with difficulties.", learner: "Do the written exercise individually and make corrections." }
+        { stage: "Introduction", time: "5 min", content: "Link to previous lesson / learners' experiences", organisation: "Whole class. Teacher asks oral questions on the previous lesson and introduces " + sub + " using " + (media[0] || "a chart") + ".", coaching: "Encourage all learners to respond. Use local examples." },
+        { stage: "Development: Step 1", time: "10 min", content: sub, organisation: "Teacher explains and demonstrates " + sub + " using " + (media.slice(0, 2).join(" and ") || "teaching aids") + ". Learners observe, ask and answer questions.", coaching: "Check understanding with probing questions." },
+        { stage: "Development: Step 2", time: "10 min", content: "Group activity on " + sub, organisation: "Learners work in groups to complete a task on " + sub + " and report back to the class.", coaching: "Move around guiding groups. Assist learners who are struggling." },
+        { stage: "Conclusion", time: "5 min", content: "Summary of key points", organisation: "Teacher and learners summarise the lesson through questions and answers. Learners do individual written work.", coaching: "Follow-up questions. Mark work as learners write." }
       ],
-      conclusion: "Teacher summarises the main points of the lesson through questions and answers. Learners ask questions on any unclear areas.",
-      written: "Exercise on " + sub + " (e.g. Learner's Book page ___ ).",
-      evaluation: "Strengths:\nWeaknesses:\nWay forward / remedial action:",
+      written: "Individual exercise on " + sub + " (Learner's Book page __).",
+      strengths: "", weaknesses: "", wayForward: "",
       created: Date.now()
     };
   }
 
-  // ---------- native bridge ----------
-  function doPrint(html, title, landscape) {
-    $("#print-area").innerHTML = html;
-    let st = $("#page-style"); if (!st) { st = document.createElement("style"); st.id = "page-style"; document.head.appendChild(st); }
-    st.textContent = "@page { size: A4 " + (landscape ? "landscape" : "portrait") + "; margin: 10mm; }";
-    if (NATIVE && NATIVE.print) NATIVE.print(title || "Noma document");
-    else window.print();
-  }
+  // ---------- native bridge: files, sharing, printing ----------
   function saveFile(name, mime, content) {
     if (NATIVE && NATIVE.saveFile) { NATIVE.saveFile(name, mime, content); return; }
     const blob = new Blob([content], { type: mime });
@@ -201,40 +215,93 @@
     else if (navigator.share) navigator.share({ text }).catch(() => {});
     else { navigator.clipboard && navigator.clipboard.writeText(text); toast("Copied to clipboard"); }
   }
-  window.nomaToast = toast;
 
-  // ---------- printable docs ----------
-  function schoolHeader(extra) {
-    const p = S.profile;
-    return '<div class="hdr">' +
-      "<div><b>School:</b> " + esc(p.school || "______________") + "</div>" +
-      "<div><b>Teacher:</b> " + esc(((p.title ? p.title + " " : "") + (p.name || "")) || "______________") + "</div>" +
-      "<div><b>District:</b> " + esc(p.district || "__________") + "</div>" + (extra || "") + "</div>";
+  /** Bottom sheet offering Share / Save / Open for a PDF built on demand by makeDoc(). */
+  function pdfSheet(title, fileName, makeDoc) {
+    closeSheet();
+    const wrap = document.createElement("div");
+    wrap.className = "sheet-wrap"; wrap.id = "sheet";
+    wrap.innerHTML = '<div class="sheet" role="dialog" aria-label="PDF options"><div class="grab"></div>' +
+      '<div class="row"><div class="pdf-ic">PDF</div><div class="grow"><b>' + esc(title) + '</b><div class="small muted">' + esc(fileName) + "</div></div></div>" +
+      '<div class="sheet-actions">' +
+      '<button class="btn block" data-a="share">📤 Share PDF <span class="small" style="opacity:.8">(WhatsApp, Email, Drive…)</span></button>' +
+      '<button class="btn ghost block" data-a="save">💾 Save to phone</button>' +
+      '<button class="btn ghost block" data-a="open">👁 Open / view</button>' +
+      '<button class="btn ghost block" data-a="cancel">Cancel</button></div></div>';
+    document.body.appendChild(wrap);
+    requestAnimationFrame(() => wrap.classList.add("open"));
+    wrap.addEventListener("click", (e) => {
+      if (e.target === wrap) { closeSheet(); return; }
+      const b = e.target.closest("[data-a]"); if (!b) return;
+      const a = b.dataset.a; if (a === "cancel") { closeSheet(); return; }
+      b.disabled = true; const old = b.innerHTML; b.innerHTML = "⏳ Preparing PDF…";
+      setTimeout(() => {
+        try {
+          const doc = makeDoc();
+          if (NATIVE && NATIVE.sharePdf) {
+            const b64 = doc.output("datauristring").split(",")[1];
+            if (a === "share") NATIVE.sharePdf(fileName, b64);
+            else if (a === "save") NATIVE.savePdf(fileName, b64);
+            else NATIVE.openPdf(fileName, b64);
+          } else {
+            const blob = doc.output("blob");
+            if (a === "share" && navigator.canShare && navigator.canShare({ files: [new File([blob], fileName, { type: "application/pdf" })] })) {
+              navigator.share({ files: [new File([blob], fileName, { type: "application/pdf" })], title }).catch(() => {});
+            } else if (a === "open") { window.open(URL.createObjectURL(blob), "_blank"); }
+            else { doc.save(fileName); }
+          }
+          closeSheet();
+        } catch (err) { console.error(err); toast("Sorry, the PDF could not be made"); b.disabled = false; b.innerHTML = old; }
+      }, 30);
+    });
   }
+  function closeSheet() { const s = $("#sheet"); if (s) s.remove(); }
+
+  // ---------- PDF builders ----------
+  const P = window.NomaPDF;
+  function schemePdf(s) {
+    return P.scheme({
+      school: S.profile.school || "School", teacher: teacherName(), district: S.profile.district, head: S.profile.head,
+      className: classLabel(s.grade), term: s.term, year: s.year, subject: subjectLabel(s), grade: gradeLabel(s.grade),
+      periods: (D.SUBJECT_INFO[canon(s.subject)] || {}).periods ? (D.SUBJECT_INFO[canon(s.subject)].periods + " per week") : "",
+      syllabus: "MoPSE " + levelLabel(s.grade),
+      aims: String(s.aims || "").split("\n").map((a) => a.replace(/^\s*\d+[.)]\s*/, "").trim()).filter((a) => a && !/^learners should/i.test(a)),
+      rows: s.rows.map((r) => ({ week: r.weekEnding ? fmtShort(r.weekEnding) : "", topic: r.topic, content: r.content, objectives: r.objectives, competencies: r.competencies, som: r.refs, media: r.media, methods: r.methods, evaluation: r.evaluation }))
+    });
+  }
+  function lessonPdf(l) {
+    return P.lesson({
+      school: S.profile.school || "School", teacher: teacherName(), date: l.date ? fmt(l.date) : "", time: l.time, className: classLabel(l.grade),
+      subject: l.subject, grade: gradeLabel(l.grade), learners: String(S.learners.length || "____"), topic: l.topic, sub: l.sub, som: l.som, media: l.media,
+      assumed: l.assumed, competencies: l.competencies, objectives: l.objectives, steps: l.steps, written: l.written,
+      strengths: l.strengths, weaknesses: l.weaknesses, wayForward: l.wayForward
+    });
+  }
+  function reportsPdf(t, rows) {
+    const rd = reportData(t);
+    return P.reports({
+      school: S.profile.school || "School", term: t, year: S.year, className: classLabel(), teacher: teacherName(), head: S.profile.head,
+      list: rows.map((r) => {
+        const att = attendanceFor(r.l.id, t);
+        return {
+          name: r.l.name, position: r.pos, total: rd.total, average: r.avg,
+          attendance: att.days ? Math.round(((att.p + att.l) / att.days) * 100) + "% (" + (att.p + att.l) + "/" + att.days + ")" : "",
+          subjects: rd.subjects.map((s) => [s, r.subj[s] != null ? r.subj[s] : null, rating(r.subj[s])]),
+          comment: S.comments[t + "|" + r.l.id] != null ? S.comments[t + "|" + r.l.id] : autoComment(r.avg, r.l.name)
+        };
+      })
+    });
+  }
+
+  // ---------- on-screen scheme preview (HTML) ----------
   function schemeDoc(s) {
-    const head = schoolHeader(
-      "<div><b>Class:</b> " + esc(gradeLabel(s.grade) + (S.profile.className ? " " + S.profile.className : "")) + "</div>" +
-      "<div><b>Term:</b> " + s.term + " &nbsp; <b>Year:</b> " + s.year + "</div>" +
-      "<div><b>Learning area:</b> " + esc(subjectLabel(s)) + "</div>");
     const rows = s.rows.map((r) =>
-      "<tr><td>" + esc(r.weekEnding ? fmt(r.weekEnding) : "") + "</td><td><b>" + esc(r.topic) + "</b>\n" + esc(r.content) + "</td><td>" + esc(r.objectives) +
-      "</td><td>" + esc(r.competencies) + "</td><td>" + esc(r.methods) + "</td><td>" + esc(r.media) + "</td><td>" + esc(r.refs) + "</td><td>" + esc(r.evaluation) + "</td></tr>").join("");
-    return '<div class="doc"><h1>Scheme of Work</h1><h2>' + esc(subjectLabel(s)) + " &middot; " + esc(gradeLabel(s.grade)) + " &middot; Term " + s.term + " " + s.year + "</h2>" + head +
-      '<div class="aims"><b>Aims:</b>\n' + esc(s.aims) + "</div>" +
-      '<table><thead><tr><th style="width:8%">Week ending</th><th style="width:16%">Topic &amp; Content</th><th style="width:20%">Objectives</th><th style="width:10%">Competencies / Skills</th><th style="width:11%">Methods &amp; Activities</th><th style="width:11%">Media / Resources</th><th style="width:11%">References</th><th style="width:13%">Evaluation</th></tr></thead><tbody>' +
-      rows + "</tbody></table>" +
-      '<div class="sig"><div>Teacher\'s signature</div><div>TIC / Deputy head\'s signature</div><div>Head\'s signature' + (S.profile.head ? " (" + esc(S.profile.head) + ")" : "") + "</div><div>Date / School stamp</div></div></div>";
-  }
-  function lessonDoc(l) {
-    const steps = (l.steps || []).map((st, i) => "<tr><td>Step " + (i + 1) + "</td><td>" + esc(st.teacher) + "</td><td>" + esc(st.learner) + "</td></tr>").join("");
-    return '<div class="doc"><h1>Lesson Plan</h1>' + schoolHeader(
-      "<div><b>Class:</b> " + esc(gradeLabel(l.grade)) + "</div><div><b>Date:</b> " + esc(l.date ? fmt(l.date) : "") + "</div><div><b>Duration:</b> " + esc(l.time) + "</div>") +
-      '<table><tr><td style="width:22%"><b>Learning area</b></td><td>' + esc(l.subject) + "</td></tr><tr><td><b>Topic</b></td><td>" + esc(l.topic) + "</td></tr><tr><td><b>Sub-topic</b></td><td>" + esc(l.sub) +
-      "</td></tr><tr><td><b>Number of learners</b></td><td>" + (S.learners.length || "____") + "</td></tr><tr><td><b>Objectives</b></td><td>" + esc(l.objectives) + "</td></tr><tr><td><b>Competencies</b></td><td>" + esc(l.competencies) +
-      "</td></tr><tr><td><b>Media</b></td><td>" + esc(l.media) + "</td></tr><tr><td><b>References</b></td><td>" + esc(l.refs) + "</td></tr><tr><td><b>Introduction</b></td><td>" + esc(l.intro) + "</td></tr></table>" +
-      '<div class="section"><b>Lesson development</b></div><table><thead><tr><th style="width:12%">Stage</th><th>Teacher\'s activities</th><th>Learners\' activities</th></tr></thead><tbody>' + steps + "</tbody></table>" +
-      '<table style="margin-top:8px"><tr><td style="width:22%"><b>Conclusion</b></td><td>' + esc(l.conclusion) + "</td></tr><tr><td><b>Written work</b></td><td>" + esc(l.written) + "</td></tr><tr><td><b>Evaluation</b></td><td>" + esc(l.evaluation) + "</td></tr></table>" +
-      '<div class="sig"><div>Teacher\'s signature</div><div>Supervisor\'s comment / signature</div></div></div>';
+      "<tr><td><b>" + esc(r.weekEnding ? fmtShort(r.weekEnding) : "") + "</b></td><td><b>" + esc(r.topic) + "</b>\n" + esc(r.content) + "</td><td>" + esc(r.objectives) +
+      "</td><td>" + esc(r.competencies) + "</td><td>" + esc(r.refs) + "</td><td>" + esc(r.media) + "</td><td>" + esc(r.methods) + "</td><td>" + esc(r.evaluation) + "</td></tr>").join("");
+    return '<div class="doc"><h1>' + esc(S.profile.school || "School") + '</h1><h2>SCHEME OF WORK · ' + esc(subjectLabel(s)) + " · " + esc(gradeLabel(s.grade)) + " · Term " + s.term + " " + s.year + "</h2>" +
+      '<div class="aims"><b>General aims — by the end of the term, learners should be able to:</b>\n' + esc(String(s.aims || "").split("\n").map((a) => "• " + a.replace(/^\s*\d+[.)]\s*/, "")).join("\n")) + "</div>" +
+      "<table><thead><tr><th>Week ending</th><th>Content / Topic</th><th>Objectives</th><th>Competencies / Skills</th><th>S.O.M</th><th>Media</th><th>Methods / Activities</th><th>Evaluation</th></tr></thead><tbody>" +
+      rows + "</tbody></table></div>";
   }
 
   // ---------- marks & reports ----------
@@ -274,20 +341,6 @@
   }
   function rating(v) { if (v == null) return "–"; if (v >= 80) return "Excellent"; if (v >= 65) return "Very good"; if (v >= 50) return "Good"; if (v >= 40) return "Fair"; return "Needs support"; }
 
-  function reportDoc(rd, row, t) {
-    const att = attendanceFor(row.l.id, t);
-    const key = t + "|" + row.l.id;
-    const comment = S.comments[key] != null ? S.comments[key] : autoComment(row.avg, row.l.name);
-    const lines = rd.subjects.map((s) => "<tr><td>" + esc(s) + "</td><td class='center'>" + (row.subj[s] != null ? Math.round(row.subj[s]) + "%" : "–") + "</td><td>" + rating(row.subj[s]) + "</td></tr>").join("");
-    return '<div class="doc pb"><h1>' + esc(S.profile.school || "School") + "</h1><h2>Learner's Progress Report &middot; Term " + t + " " + S.year + "</h2>" +
-      '<div class="hdr"><div><b>Name:</b> ' + esc(row.l.name) + "</div><div><b>Class:</b> " + esc(gradeLabel(S.profile.grade) + (S.profile.className ? " " + S.profile.className : "")) +
-      "</div><div><b>Position:</b> " + (row.pos ? row.pos + " out of " + rd.total : "–") + "</div><div><b>Attendance:</b> " + (att.days ? att.p + att.l + " of " + att.days + " days" : "–") +
-      "</div><div><b>Average:</b> " + (row.avg != null ? Math.round(row.avg) + "%" : "–") + "</div><div><b>Teacher:</b> " + esc(((S.profile.title ? S.profile.title + " " : "") + S.profile.name) || "") + "</div></div>" +
-      '<table><thead><tr><th>Learning area</th><th style="width:16%">Mark</th><th style="width:28%">Rating</th></tr></thead><tbody>' + (lines || "<tr><td colspan=3>No marks recorded this term.</td></tr>") + "</tbody></table>" +
-      '<div class="section"><b>Class teacher\'s comment:</b> ' + esc(comment) + '</div><div class="section"><b>Head\'s comment:</b> ____________________________________________</div>' +
-      '<div class="sig"><div>Class teacher</div><div>Head' + (S.profile.head ? " (" + esc(S.profile.head) + ")" : "") + '</div><div>Parent / Guardian</div></div></div>';
-  }
-
   // ---------- router / chrome ----------
   const routes = [];
   function route(pattern, fn) { routes.push({ pattern, re: new RegExp("^" + pattern.replace(/:\w+/g, "([^/]+)") + "$"), fn }); }
@@ -304,6 +357,7 @@
     document.title = title + " · Noma";
   }
   function render() {
+    closeSheet();
     const path = (location.hash || "#/").slice(1) || "/";
     const old = $("#view"); const view = old.cloneNode(false); old.replaceWith(view);
     for (const r of routes) {
@@ -313,8 +367,9 @@
     location.hash = "#/";
   }
   window.addEventListener("hashchange", render);
-  // Called by Android back button. Returns "1" if handled.
+  // Called by the Android back button. Returns "1" if handled.
   window.nomaBack = function () {
+    if ($("#sheet")) { closeSheet(); return "1"; }
     const b = $("#backBtn");
     if (!b.hidden) { b.click(); return "1"; }
     const path = (location.hash || "#/").slice(1);
@@ -325,8 +380,13 @@
   function opt(v, label, sel) { return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? " selected" : "") + ">" + esc(label) + "</option>"; }
   function gradeOptions(sel) { return D.GRADES.map((g) => opt(g, gradeLabel(g), sel)).join(""); }
   function subjectOptions(sel) { return D.SUBJECTS.map((s) => opt(s, s, sel)).join(""); }
+  function tile(href, ic, t, d) { return '<a class="tile" href="' + href + '"><div class="ic">' + ic + '</div><div class="t">' + esc(t) + '</div><div class="d">' + esc(d) + "</div></a>"; }
+  function subjIcon(s) { return (D.SUBJECT_INFO[canon(s)] || {}).icon || "📘"; }
+  function schemeItem(s) {
+    return '<a class="item" href="#/scheme/' + s.id + '"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><div><b>' + esc(subjectLabel(s)) + '</b></div><div class="meta">' + esc(gradeLabel(s.grade)) + " · " + s.rows.length + ' weeks</div></div><span class="badge gold">T' + s.term + " " + s.year + '</span><span class="chev">›</span></a>';
+  }
 
-  // ---------- views ----------
+  // ======================= VIEWS =======================
   route("/", (v) => {
     chrome("Noma", { tab: "home" });
     const h = new Date().getHours();
@@ -334,89 +394,114 @@
     const greet = set[Math.floor(Date.now() / 864e5) % set.length];
     const p = S.profile;
     const tinfo = termOf(today());
-    const pill = tinfo.inTerm ? "Term " + tinfo.term + " · Week " + tinfo.week + " of " + tinfo.total : tinfo.startsIn ? "Term " + tinfo.term + " starts in " + tinfo.startsIn + " days" : "School holiday";
+    const pill = tinfo.inTerm ? "Term " + tinfo.term + " · Week " + tinfo.week + " of " + tinfo.total : tinfo.startsIn ? "Term " + tinfo.term + " opens in " + tinfo.startsIn + " days" : "School holiday";
     const todayAtt = S.attendance[today()] || {};
     const marked = Object.keys(todayAtt).length;
     const present = Object.values(todayAtt).filter((x) => x !== "A").length;
     const dow = new Date().getDay();
     const ttToday = dow >= 1 && dow <= 5 ? S.timetable.periods.map((pp, i) => ({ pp, s: S.timetable.cells[(dow - 1) + "-" + i] })).filter((x) => x.s) : [];
+    // This week's (or next teaching week's) scheme rows
+    const fri = thisFriday();
+    const week = [];
+    S.schemes.forEach((s) => { const r = s.rows.find((x) => x.weekEnding && x.weekEnding >= fri); if (r && r.weekEnding <= iso(addDays(parse(fri), 7 * 6))) week.push({ s, r }); });
+    week.sort((a, b) => a.r.weekEnding.localeCompare(b.r.weekEnding));
+    const setupSteps = [!!p.name && !!p.school, S.schemes.length > 0, S.learners.length > 0];
     v.innerHTML =
       '<div class="hero"><div class="greet">' + esc(greet) + (p.name ? ", " + esc((p.title ? p.title + " " : "") + p.name.split(" ").slice(-1)[0]) : "") + '!</div>' +
       '<div class="sub">' + esc(DAYS[new Date().getDay()] + ", " + fmt(new Date())) + (p.school ? " · " + esc(p.school) : "") + '</div><span class="pill">' + esc(pill) + "</span></div>" +
-      (!S.onboarded ? '<div class="card" style="border-left:4px solid var(--gold)"><h2>Welcome to Noma 👋</h2><p class="muted small">Set up your name, school, class and term dates once — Noma uses them on every scheme, plan and report.</p><a class="btn block" href="#/settings">Set up my profile</a></div>' : "") +
+      (setupSteps.some((x) => !x) ? '<div class="card getting-started"><h2>Get started in 3 steps</h2>' +
+        '<a class="gs ' + (setupSteps[0] ? "done" : "") + '" href="#/settings"><span class="n">1</span><span class="grow">Add your name, school and class</span><span class="chev">›</span></a>' +
+        '<a class="gs ' + (setupSteps[1] ? "done" : "") + '" href="#/schemes/new"><span class="n">2</span><span class="grow">Generate your first scheme of work</span><span class="chev">›</span></a>' +
+        '<a class="gs ' + (setupSteps[2] ? "done" : "") + '" href="#/class"><span class="n">3</span><span class="grow">Add your learners</span><span class="chev">›</span></a></div>' : "") +
+      (week.length ? '<div class="card"><div class="spread"><h2>📅 Teaching this week</h2><span class="small muted">w/e ' + esc(fmt(week[0].r.weekEnding)) + '</span></div><div class="list">' +
+        week.map(({ s, r }) => '<div class="item"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><b>' + esc(subjectLabel(s)) + '</b><div class="meta">' + esc(r.topic) + " — " + esc(r.content.slice(0, 80)) + '</div></div><button class="btn sm ghost" data-lp="' + s.id + "|" + r.id + '">📝 Plan</button></div>').join("") + "</div></div>" : "") +
       '<div class="grid2 g4">' +
       '<div class="card stat"><div class="n">' + S.schemes.length + '</div><div class="l">Schemes</div></div>' +
       '<div class="card stat"><div class="n">' + S.lessons.length + '</div><div class="l">Lesson plans</div></div>' +
       '<div class="card stat"><div class="n">' + S.learners.length + '</div><div class="l">Learners</div></div>' +
       '<div class="card stat"><div class="n">' + (marked ? Math.round((present / marked) * 100) + "%" : "–") + '</div><div class="l">Present today</div></div></div>' +
       '<div class="grid2">' +
-      tile("#/schemes/new", "📘", "New scheme", "Generate a full term in seconds") +
-      tile("#/lessons", "📝", "Lesson plans", "Daily plans from your scheme") +
+      tile("#/schemes/new", "📘", "New scheme", "Whole term in seconds, syllabus-based") +
+      tile("#/lessons", "📝", "Lesson plans", "Official MoPSE format") +
       tile("#/register/" + today(), "✅", "Mark register", "Today's attendance") +
-      tile("#/marks", "📊", "Mark book", "Record test marks") +
-      tile("#/reports", "🧾", "Reports", "Term reports & positions") +
+      tile("#/marks", "📊", "Mark book", "Tests, averages, PDF") +
+      tile("#/reports", "🧾", "Reports", "Positions & comments") +
       tile("#/timetable", "🗓️", "Timetable", "Your weekly lessons") + "</div>" +
-      (ttToday.length ? '<div class="card"><h2>Today\'s lessons</h2><ul class="list">' + ttToday.map((x) => '<li><span class="badge">' + esc(x.pp) + '</span><span class="grow">' + esc(x.s) + "</span></li>").join("") + "</ul></div>" : "") +
+      (ttToday.length ? '<div class="card"><h2>Today\'s timetable</h2><ul class="list">' + ttToday.map((x) => '<li><span class="badge">' + esc(x.pp) + '</span><span class="grow">' + esc(x.s) + "</span></li>").join("") + "</ul></div>" : "") +
       (S.schemes.length ? '<div class="card"><div class="spread"><h2>Recent schemes</h2><a href="#/schemes" class="small">See all</a></div><div class="list">' + S.schemes.slice().sort((a, b) => b.updated - a.updated).slice(0, 3).map(schemeItem).join("") + "</div></div>" : "");
+    v.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-lp]"); if (!b) return;
+      const [sid, rid] = b.dataset.lp.split("|"); const s = findScheme(sid); const r = s && s.rows.find((x) => x.id === rid); if (!r) return;
+      const l = lessonFromRow(s, r); S.lessons.push(l); save(true); location.hash = "#/lesson/" + l.id;
+    });
   });
-  function tile(href, ic, t, d) { return '<a class="tile" href="' + href + '"><div class="ic">' + ic + '</div><div class="t">' + esc(t) + '</div><div class="d">' + esc(d) + "</div></a>"; }
-  function schemeItem(s) {
-    return '<a class="item" href="#/scheme/' + s.id + '"><div class="grow"><div><b>' + esc(subjectLabel(s)) + '</b></div><div class="meta">' + esc(gradeLabel(s.grade)) + " · " + s.rows.length + ' weeks</div></div><span class="badge gold">T' + s.term + " " + s.year + '</span><span class="chev">›</span></a>';
-  }
 
-  // Schemes list
+  // ---------- Schemes ----------
   route("/schemes", (v) => {
     chrome("Schemes of Work", { tab: "schemes" });
     const list = S.schemes.slice().sort((a, b) => b.updated - a.updated);
     v.innerHTML = (list.length
-      ? '<input class="search" id="q" placeholder="Search schemes…"><div class="card"><div class="list" id="slist">' + list.map(schemeItem).join("") + "</div></div>"
-      : '<div class="empty"><div class="big">📘</div><p><b>No schemes yet</b></p><p class="small">Tap + to generate a complete term scheme of work for any grade and learning area.</p></div>') +
+      ? '<input class="search" id="q" placeholder="🔍 Search by learning area, grade or term…"><div class="card"><div class="list" id="slist">' + list.map(schemeItem).join("") + "</div></div>"
+      : '<div class="empty"><div class="big">📘</div><p><b>No schemes yet</b></p><p class="small">Tap + to generate complete term schemes of work for any grade — one learning area or all six at once.</p><a class="btn" href="#/schemes/new">Generate a scheme</a></div>') +
       '<a class="fab" href="#/schemes/new" aria-label="New scheme">+</a>';
     const q = $("#q");
-    if (q) q.oninput = () => { const t = q.value.toLowerCase(); $("#slist").innerHTML = list.filter((s) => (subjectLabel(s) + " " + gradeLabel(s.grade) + " term " + s.term).toLowerCase().includes(t)).map(schemeItem).join(""); };
+    if (q) q.oninput = () => { const t = q.value.toLowerCase(); $("#slist").innerHTML = list.filter((s) => (subjectLabel(s) + " " + gradeLabel(s.grade) + " term " + s.term + " " + s.year).toLowerCase().includes(t)).map(schemeItem).join("") || '<p class="muted small">No match.</p>'; };
   });
 
   route("/schemes/new", (v) => {
     chrome("New Scheme", { back: "#/schemes", tab: "schemes" });
     const tinfo = termOf(today());
-    v.innerHTML = '<div class="card"><h2>Generate a scheme of work</h2><p class="muted small">Noma builds the whole term — weeks, topics, objectives, methods, media and references. You can edit everything afterwards.</p>' +
-      '<label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + "</select>" +
-      '<label>Learning area</label><select id="s">' + subjectOptions("Mathematics") + "</select>" +
-      '<div id="langWrap" hidden><label>Language</label><select id="lang">' + D.LANGUAGES.map((l) => opt(l, l, "ChiShona")).join("") + "</select></div>" +
-      '<div class="fields2"><div><label>Term</label><select id="t">' + [1, 2, 3].map((t) => opt(t, "Term " + t, tinfo.term)).join("") + '</select></div><div><label>Year</label><input id="y" value="' + S.year + '" disabled></div></div>' +
+    v.innerHTML = '<div class="card"><h2>Generate schemes of work</h2><p class="muted small" style="margin-top:0">Noma builds each week of the term — topics from the MoPSE syllabus, objectives, competencies, S.O.M, media and methods — in the official scheme format. Everything stays editable.</p>' +
+      '<div class="fields2"><div><label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + '</select></div><div><label>Term</label><select id="t">' + [1, 2, 3].map((t) => opt(t, "Term " + t + " " + S.year, tinfo.term)).join("") + "</select></div></div>" +
+      "<label>Learning areas</label><div class='checks' id='subs'>" + D.SUBJECTS.map((s, i) => '<label class="check"><input type="checkbox" value="' + esc(s) + '"' + (i === 0 ? " checked" : "") + "><span>" + subjIcon(s) + " " + esc(s) + '</span><small class="muted" data-n="' + esc(s) + '"></small></label>').join("") + "</div>" +
+      '<div class="row" style="margin-top:6px"><button class="btn sm ghost" id="all">Select all six</button><button class="btn sm ghost" id="none">Clear</button></div>' +
+      '<div id="langWrap" hidden><label>Indigenous language</label><select id="lang">' + D.LANGUAGES.map((l) => opt(l, l, S.profile.language || "ChiShona")).join("") + "</select></div>" +
       '<p class="small muted" id="winfo"></p>' +
-      '<button class="btn block" id="gen">⚡ Generate scheme</button>' +
-      '<p class="small muted">Tip: add your own syllabus topics in <a href="#/topics">My Topic Bank</a> and Noma will use them instead of the built-in starter topics.</p></div>';
+      '<button class="btn block gold" id="gen">⚡ Generate</button>' +
+      '<p class="small muted">Tip: paste exact topics from your syllabus in <a href="#/topics">My Topic Bank</a> and Noma will use them instead.</p></div>';
+    const chosen = () => $$("#subs input:checked").map((i) => i.value);
     const upd = () => {
-      $("#langWrap").hidden = $("#s").value !== "Indigenous Language";
-      const w = termWeeks(Number($("#t").value)); const ts = S.terms[Number($("#t").value) - 1];
-      const n = topicsFor($("#s").value, $("#g").value).length;
-      $("#winfo").innerHTML = w.length ? w.length + " weeks (" + fmt(ts.start) + " – " + fmt(ts.end) + "). " + (n ? n + " topics available for the year." : "<b>No built-in topics for this combination — add yours in My Topic Bank.</b>") + ' <a href="#/settings">Change term dates</a>' : '<b>Set term dates first</b> in <a href="#/settings">Settings</a>.';
+      $("#langWrap").hidden = !chosen().includes("Indigenous Language");
+      const t = Number($("#t").value); const w = termWeeks(t); const ts = S.terms[t - 1];
+      $$("[data-n]").forEach((el) => { const n = topicsFor(el.dataset.n, $("#g").value).length; el.textContent = n ? n + " topics/yr" : "no topics"; });
+      $("#winfo").innerHTML = w.length ? "📆 " + w.length + " weeks: " + fmt(ts.start) + " – " + fmt(ts.end) + '. <a href="#/settings">Change term dates</a>' : '<b>Set term dates first</b> in <a href="#/settings">Settings</a>.';
+      $("#gen").textContent = "⚡ Generate " + (chosen().length > 1 ? chosen().length + " schemes" : "scheme");
     };
-    ["#g", "#s", "#t"].forEach((id) => ($(id).onchange = upd)); upd();
+    $("#g").onchange = upd; $("#t").onchange = upd; $("#subs").onchange = upd;
+    $("#all").onclick = () => { $$("#subs input").forEach((i) => (i.checked = true)); upd(); };
+    $("#none").onclick = () => { $$("#subs input").forEach((i) => (i.checked = false)); upd(); };
+    upd();
     $("#gen").onclick = () => {
-      const t = Number($("#t").value);
+      const t = Number($("#t").value), subs = chosen();
+      if (!subs.length) { toast("Choose at least one learning area"); return; }
       if (!termWeeks(t).length) { toast("Please set term dates in Settings first"); return; }
-      const sc = generateScheme({ grade: $("#g").value, subject: $("#s").value, term: t, language: $("#lang").value });
-      S.schemes.push(sc); save(true); toast("Scheme generated ✓"); location.hash = "#/scheme/" + sc.id;
+      S.profile.language = $("#lang").value;
+      const made = subs.map((s) => generateScheme({ grade: $("#g").value, subject: s, term: t, language: $("#lang").value }));
+      S.schemes.push(...made); save(true);
+      toast(made.length > 1 ? made.length + " schemes generated ✓" : "Scheme generated ✓");
+      location.hash = made.length > 1 ? "#/schemes" : "#/scheme/" + made[0].id;
     };
   });
 
   function findScheme(id) { return S.schemes.find((s) => s.id === id); }
+  function schemeFile(s) { return slug("Scheme " + subjectLabel(s) + " " + gradeLabel(s.grade) + " Term " + s.term + " " + s.year) + ".pdf"; }
+
   route("/scheme/:id", (v, id) => {
     const s = findScheme(id); if (!s) { location.hash = "#/schemes"; return; }
-    chrome(subjectLabel(s) + " · " + gradeLabel(s.grade), { back: "#/schemes", tab: "schemes", actions: [{ label: "Print / PDF", fn: () => (location.hash = "#/scheme/" + id + "/preview") }] });
-    const fields = [["topic", "Topic"], ["content", "Content / sub-topics"], ["objectives", "Objectives"], ["competencies", "Competencies / skills"], ["methods", "Methods & activities"], ["media", "Media / resources"], ["refs", "References"], ["evaluation", "Evaluation / remarks"]];
+    chrome(subjectLabel(s) + " · " + gradeLabel(s.grade), { back: "#/schemes", tab: "schemes", actions: [{ label: "📄 PDF", fn: () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s)) }] });
+    const fields = [["objectives", "Objectives"], ["competencies", "Competencies / skills / knowledge"], ["refs", "S.O.M (source of matter)"], ["media", "Media"], ["methods", "Suggested methods / activities"], ["evaluation", "Evaluation"]];
     const weekCard = (r, i) => '<div class="card week-card" data-row="' + r.id + '"><div class="spread"><div><span class="wk">Week ' + (i + 1) + '</span> <span class="muted small">· ending</span></div><input type="date" data-f="weekEnding" value="' + esc(r.weekEnding) + '" style="width:auto;padding:6px 8px"></div>' +
-      '<label>Topic</label><textarea data-f="topic" rows="1">' + esc(r.topic) + '</textarea><label>Content / sub-topics</label><textarea data-f="content">' + esc(r.content) + "</textarea>" +
-      "<details><summary>Objectives, methods, media &amp; more</summary>" + fields.slice(2).map(([f, l]) => "<label>" + l + '</label><textarea data-f="' + f + '"' + (f === "objectives" ? ' rows="4"' : "") + ">" + esc(r[f]) + "</textarea>").join("") + "</details>" +
-      '<div class="btns"><button class="btn sm ghost" data-act="lesson">📝 Lesson plan</button><button class="btn sm ghost" data-act="up">↑</button><button class="btn sm ghost" data-act="down">↓</button><button class="btn sm danger" data-act="del">Delete</button></div></div>';
-    v.innerHTML = '<div class="card"><div class="spread"><div><b>Term ' + s.term + " " + s.year + '</b><div class="muted small">' + s.rows.length + " weeks · last edited " + fmt(new Date(s.updated)) + '</div></div><span class="badge">Auto-saved</span></div>' +
-      '<details><summary>Aims</summary><textarea id="aims" rows="5">' + esc(s.aims) + "</textarea></details></div>" +
+      '<label>Topic</label><textarea data-f="topic" rows="1">' + esc(r.topic) + '</textarea><label>Content</label><textarea data-f="content">' + esc(r.content) + "</textarea>" +
+      "<details><summary>Objectives, competencies, S.O.M, media, methods, evaluation</summary>" + fields.map(([f, l]) => "<label>" + l + '</label><textarea data-f="' + f + '"' + (f === "objectives" || f === "refs" ? ' rows="4"' : "") + ">" + esc(r[f]) + "</textarea>").join("") + "</details>" +
+      '<div class="btns"><button class="btn sm ghost" data-act="lesson">📝 Lesson plan</button><button class="btn sm ghost" data-act="up" aria-label="Move up">↑</button><button class="btn sm ghost" data-act="down" aria-label="Move down">↓</button><button class="btn sm danger" data-act="del">Delete</button></div></div>';
+    v.innerHTML = '<div class="card"><div class="spread"><div><b>Term ' + s.term + " " + s.year + '</b><div class="muted small">' + s.rows.length + " weeks · edited " + fmt(new Date(s.updated)) + '</div></div><span class="badge">✓ Auto-saved</span></div>' +
+      '<div class="btns"><button class="btn gold" id="pdfBtn">📄 Share / save PDF</button><a class="btn ghost" href="#/scheme/' + id + '/preview">👁 Preview</a></div>' +
+      '<details><summary>General aims</summary><textarea id="aims" rows="6">' + esc(s.aims) + "</textarea></details></div>" +
       '<div id="weeks">' + s.rows.map(weekCard).join("") + "</div>" +
       '<div class="btns"><button class="btn ghost" id="addw">+ Add week</button><button class="btn ghost" id="regen">↻ Regenerate</button></div>' +
-      '<div class="btns"><button class="btn ghost" id="dup">Duplicate</button><button class="btn ghost" id="share">Share as text</button><button class="btn danger" id="delS">Delete scheme</button></div>';
+      '<div class="btns"><button class="btn ghost" id="dup">Duplicate</button><button class="btn ghost" id="share">Share as text</button><button class="btn danger" id="delS">Delete</button></div>';
     const touch = () => { s.updated = Date.now(); save(); };
+    $("#pdfBtn").onclick = () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s));
     $("#aims").oninput = (e) => { s.aims = e.target.value; touch(); };
     $("#weeks").addEventListener("input", (e) => {
       const card = e.target.closest("[data-row]"); const f = e.target.dataset.f; if (!card || !f) return;
@@ -434,7 +519,7 @@
     $("#addw").onclick = () => {
       const last = s.rows[s.rows.length - 1];
       const we = last && last.weekEnding ? iso(addDays(parse(last.weekEnding), 7)) : "";
-      s.rows.push(makeRow(s.subject, s.grade, "New topic", ["Content"], we, rng(uid()))); touch(); save(true); render();
+      s.rows.push(makeRow(s.subject, s.grade, "New topic", ["Content"], we, rng(uid()), s.language)); touch(); save(true); render();
       setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
     };
     $("#regen").onclick = () => {
@@ -449,35 +534,42 @@
 
   route("/scheme/:id/preview", (v, id) => {
     const s = findScheme(id); if (!s) { location.hash = "#/schemes"; return; }
-    const html = schemeDoc(s);
-    chrome("Preview", { back: "#/scheme/" + id, tab: "schemes", actions: [{ label: "🖨 Print / Save PDF", fn: () => doPrint(html, "Scheme " + subjectLabel(s) + " " + gradeLabel(s.grade) + " T" + s.term, true) }] });
-    v.innerHTML = '<p class="small muted">Tap <b>Print / Save PDF</b>, then choose "Save as PDF" or a printer. Landscape A4 works best.</p><div class="preview wide">' + html + "</div>";
+    chrome("Preview", { back: "#/scheme/" + id, tab: "schemes", actions: [{ label: "📄 PDF", fn: () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s)) }] });
+    v.innerHTML = '<p class="small muted">A quick look at your scheme. Tap <b>PDF</b> for the full, professional A4 landscape document to share or print.</p><div class="preview wide">' + schemeDoc(s) + "</div>";
   });
 
-  // Lesson plans
+  // ---------- Lesson plans ----------
+  function lessonFile(l) { return slug("Lesson plan " + l.subject + " " + gradeLabel(l.grade) + " " + (l.date || "")) + ".pdf"; }
   route("/lessons", (v) => {
     chrome("Lesson Plans", { back: "#/more", tab: "more" });
     const list = S.lessons.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.created - a.created);
-    v.innerHTML = '<div class="card small muted">Create a plan from any week in a scheme (tap <b>📝 Lesson plan</b> on the week), or start a blank plan.</div>' +
-      (list.length ? '<div class="card"><div class="list">' + list.map((l) => '<a class="item" href="#/lesson/' + l.id + '"><div class="grow"><b>' + esc(l.sub || l.topic || "Untitled") + '</b><div class="meta">' + esc(l.subject) + " · " + esc(gradeLabel(l.grade)) + " · " + esc(l.date ? fmt(l.date) : "") + '</div></div><span class="chev">›</span></a>').join("") + "</div></div>"
+    v.innerHTML = '<div class="card small muted">Tip: open a scheme and tap <b>📝 Lesson plan</b> on any week — Noma fills in the official MoPSE lesson plan for you.</div>' +
+      (list.length ? '<div class="card"><div class="list">' + list.map((l) => '<a class="item" href="#/lesson/' + l.id + '"><span class="sic">' + subjIcon(l.subject) + '</span><div class="grow"><b>' + esc(l.sub || l.topic || "Untitled") + '</b><div class="meta">' + esc(l.subject) + " · " + esc(gradeLabel(l.grade)) + " · " + esc(l.date ? fmt(l.date) : "") + '</div></div><span class="chev">›</span></a>').join("") + "</div></div>"
         : '<div class="empty"><div class="big">📝</div><p>No lesson plans yet.</p></div>') +
       '<button class="fab" id="newL" aria-label="New lesson plan">+</button>';
     $("#newL").onclick = () => {
-      const l = { id: uid(), date: today(), time: "35 minutes", grade: S.profile.grade, subject: "Mathematics", topic: "", sub: "", objectives: "By the end of the lesson learners should be able to:\n1. \n2. \n3. ", competencies: "", media: "", refs: "", intro: "", steps: [{ teacher: "", learner: "" }, { teacher: "", learner: "" }, { teacher: "", learner: "" }], conclusion: "", written: "", evaluation: "Strengths:\nWeaknesses:\nWay forward / remedial action:", created: Date.now() };
+      const l = { id: uid(), date: today(), time: "30 minutes", grade: S.profile.grade, subject: "Mathematics", topic: "", sub: "", som: "", media: "", assumed: "", competencies: "",
+        objectives: "By the end of the lesson learners should be able to:\n1. \n2. \n3. ",
+        steps: [{ stage: "Introduction", time: "5 min", content: "", organisation: "", coaching: "" }, { stage: "Development", time: "20 min", content: "", organisation: "", coaching: "" }, { stage: "Conclusion", time: "5 min", content: "", organisation: "", coaching: "" }],
+        written: "", strengths: "", weaknesses: "", wayForward: "", created: Date.now() };
       S.lessons.push(l); save(true); location.hash = "#/lesson/" + l.id;
     };
   });
   route("/lesson/:id", (v, id) => {
     const l = S.lessons.find((x) => x.id === id); if (!l) { location.hash = "#/lessons"; return; }
-    chrome("Lesson Plan", { back: "#/lessons", tab: "more", actions: [{ label: "🖨 PDF", fn: () => doPrint(lessonDoc(l), "Lesson plan " + (l.sub || ""), false) }] });
+    const sheet = () => pdfSheet("Lesson plan", lessonFile(l), () => lessonPdf(l));
+    chrome("Lesson Plan", { back: "#/lessons", tab: "more", actions: [{ label: "📄 PDF", fn: sheet }] });
     const ta = (f, label, rows) => "<label>" + label + '</label><textarea data-f="' + f + '" rows="' + (rows || 2) + '">' + esc(l[f]) + "</textarea>";
-    v.innerHTML = '<div class="card"><div class="fields2"><div><label>Date</label><input type="date" data-f="date" value="' + esc(l.date) + '"></div><div><label>Duration</label><input data-f="time" value="' + esc(l.time) + '"></div></div>' +
-      '<div class="fields2"><div><label>Grade</label><select data-f="grade">' + gradeOptions(l.grade) + '</select></div><div><label>Learning area</label><input data-f="subject" value="' + esc(l.subject) + '"></div></div>' +
-      ta("topic", "Topic", 1) + ta("sub", "Sub-topic", 1) + ta("objectives", "Objectives", 4) + ta("competencies", "Competencies") + ta("media", "Media") + ta("refs", "References") + ta("intro", "Introduction", 3) + "</div>" +
-      '<div class="card"><h2>Lesson development</h2><div id="steps">' + (l.steps || []).map((st, i) => '<div data-step="' + i + '"><b class="small">Step ' + (i + 1) + '</b><label>Teacher\'s activities</label><textarea data-s="teacher">' + esc(st.teacher) + '</textarea><label>Learners\' activities</label><textarea data-s="learner">' + esc(st.learner) + "</textarea></div>").join("<hr style='border:0;border-top:1px solid var(--line);margin:12px 0'>") + "</div>" +
+    v.innerHTML = '<div class="card"><div class="fields2"><div><label>Date</label><input type="date" data-f="date" value="' + esc(l.date) + '"></div><div><label>Time</label><input data-f="time" value="' + esc(l.time) + '"></div></div>' +
+      '<div class="fields2"><div><label>Grade</label><select data-f="grade">' + gradeOptions(l.grade) + '</select></div><div><label>Learning area</label><input data-f="subject" value="' + esc(l.subject) + '" list="subjList2"></div></div>' +
+      '<datalist id="subjList2">' + D.SUBJECTS.map((s) => '<option value="' + esc(s) + '">').join("") + "</datalist>" +
+      ta("topic", "Topic / content", 1) + ta("sub", "Sub-topic", 1) + ta("som", "S.O.M (source of matter)", 2) + ta("media", "Equipment / media") + ta("assumed", "Assumed knowledge") + ta("competencies", "Competencies") + ta("objectives", "Lesson objectives", 4) + "</div>" +
+      '<div class="card"><h2>Lesson steps</h2><div id="steps">' + (l.steps || []).map((st, i) => '<div class="step" data-step="' + i + '"><div class="fields2"><div><label>Stage</label><input data-s="stage" value="' + esc(st.stage) + '"></div><div><label>Time</label><input data-s="time" value="' + esc(st.time) + '"></div></div>' +
+        '<label>Content</label><textarea data-s="content">' + esc(st.content) + '</textarea><label>Organisation / activities</label><textarea data-s="organisation" rows="3">' + esc(st.organisation) + '</textarea><label>Coaching points</label><textarea data-s="coaching">' + esc(st.coaching) + '</textarea>' +
+        '<div class="btns"><button class="btn sm danger" data-rm="' + i + '">Remove step</button></div></div>').join("") + "</div>" +
       '<div class="btns"><button class="btn sm ghost" id="addStep">+ Add step</button></div></div>' +
-      '<div class="card">' + ta("conclusion", "Conclusion", 2) + ta("written", "Written work", 2) + ta("evaluation", "Evaluation (after the lesson)", 4) + "</div>" +
-      '<div class="btns"><button class="btn" id="pv">Preview</button><button class="btn danger" id="delL">Delete</button></div><div id="pvArea" style="margin-top:12px"></div>';
+      '<div class="card">' + ta("written", "Written work", 2) + '<h2 style="margin-top:12px">Lesson evaluation <span class="small muted">(after the lesson)</span></h2>' + ta("strengths", "Strengths", 2) + ta("weaknesses", "Weaknesses", 2) + ta("wayForward", "Way forward", 2) + "</div>" +
+      '<div class="btns"><button class="btn gold" id="pdfL">📄 Share / save PDF</button><button class="btn danger" id="delL">Delete</button></div>';
     v.addEventListener("input", (e) => {
       const f = e.target.dataset.f, sKey = e.target.dataset.s;
       if (f) l[f] = e.target.value;
@@ -486,22 +578,24 @@
       save();
     });
     v.addEventListener("change", (e) => { if (e.target.tagName === "SELECT" && e.target.dataset.f) { l[e.target.dataset.f] = e.target.value; save(); } });
-    $("#addStep").onclick = () => { l.steps.push({ teacher: "", learner: "" }); save(true); render(); };
-    $("#pv").onclick = () => { $("#pvArea").innerHTML = '<div class="preview">' + lessonDoc(l) + "</div>"; $("#pvArea").scrollIntoView({ behavior: "smooth" }); };
+    v.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b && confirm("Remove this step?")) { l.steps.splice(Number(b.dataset.rm), 1); save(true); render(); } });
+    $("#addStep").onclick = () => { l.steps.push({ stage: "Step " + (l.steps.length + 1), time: "", content: "", organisation: "", coaching: "" }); save(true); render(); };
+    $("#pdfL").onclick = sheet;
     $("#delL").onclick = () => { if (!confirm("Delete this lesson plan?")) return; S.lessons = S.lessons.filter((x) => x.id !== l.id); save(true); location.hash = "#/lessons"; };
   });
 
-  // My class
+  // ---------- My class ----------
   route("/class", (v) => {
     chrome("My Class", { tab: "class" });
     const p = S.profile;
     const boys = S.learners.filter((l) => l.gender === "M").length, girls = S.learners.filter((l) => l.gender === "F").length;
     v.innerHTML = '<div class="grid2">' + tile("#/register/" + today(), "✅", "Register", "Mark attendance") + tile("#/marks", "📊", "Mark book", S.assessments.length + " assessments") +
-      tile("#/reports", "🧾", "Reports", "Positions & comments") + tile("#/attendance-summary", "📅", "Attendance summary", "Monthly totals") + "</div>" +
-      '<div class="card"><div class="spread"><h2>' + esc(gradeLabel(p.grade) + (p.className ? " " + p.className : "")) + ' learners</h2><span class="badge">' + S.learners.length + " · " + boys + " B / " + girls + ' G</span></div>' +
-      '<div class="row" style="margin-top:6px"><input class="grow" id="nm" placeholder="Learner\'s full name"><select id="gd" style="width:76px"><option value="F">Girl</option><option value="M">Boy</option></select><button class="btn" id="add">Add</button></div>' +
-      '<details style="margin-top:8px"><summary>Add many at once</summary><p class="small muted">One learner per line. Add ", M" or ", F" after a name for gender.</p><textarea id="bulk" rows="5" placeholder="Tendai Moyo, F&#10;Sipho Ndlovu, M"></textarea><button class="btn sm" id="addBulk" style="margin-top:6px">Add all</button></details>' +
-      '<ul class="list" id="ll" style="margin-top:8px">' + learnersList() + "</ul></div>";
+      tile("#/reports", "🧾", "Reports", "Positions & comments") + tile("#/attendance-summary", "📅", "Attendance", "Monthly summary PDF") + "</div>" +
+      '<div class="card"><div class="spread"><h2>' + esc(classLabel()) + ' learners</h2><span class="badge">' + S.learners.length + " · " + boys + " B / " + girls + ' G</span></div>' +
+      '<div class="row" style="margin-top:6px"><input class="grow" id="nm" placeholder="Learner\'s full name"><select id="gd" style="width:80px"><option value="F">Girl</option><option value="M">Boy</option></select><button class="btn" id="add">Add</button></div>' +
+      '<details style="margin-top:8px"><summary>Add many at once (paste class list)</summary><p class="small muted">One learner per line. Add ", M" or ", F" after a name for gender.</p><textarea id="bulk" rows="5" placeholder="Tendai Moyo, F&#10;Sipho Ndlovu, M"></textarea><button class="btn sm" id="addBulk" style="margin-top:6px">Add all</button></details>' +
+      '<ul class="list" id="ll" style="margin-top:8px">' + learnersList() + "</ul>" +
+      (S.learners.length ? '<div class="btns"><button class="btn sm ghost" id="listPdf">📄 Class list PDF</button></div>' : "") + "</div>";
     const add = (name, g) => { name = name.trim(); if (!name) return false; S.learners.push({ id: uid(), name, gender: g === "M" ? "M" : "F" }); return true; };
     $("#add").onclick = () => { if (add($("#nm").value, $("#gd").value)) { sortLearners(); save(true); render(); setTimeout(() => $("#nm").focus(), 30); } };
     $("#nm").onkeydown = (e) => { if (e.key === "Enter") $("#add").click(); };
@@ -509,6 +603,11 @@
       let n = 0; $("#bulk").value.split(/\n/).forEach((line) => { const [name, g] = line.split(","); if (add(name || "", (g || "").trim().toUpperCase().charAt(0))) n++; });
       sortLearners(); save(true); toast(n + " learners added"); render();
     };
+    if ($("#listPdf")) $("#listPdf").onclick = () => pdfSheet("Class list", slug("Class list " + classLabel()) + ".pdf", () => P.table({
+      school: S.profile.school || "School", title: "Class List", subtitle: classLabel() + " · " + S.year, info: [["Teacher", teacherName()], ["Boys", String(boys)], ["Girls", String(girls)]],
+      head: [["#", "Name", "Gender", "Notes"]], body: S.learners.map((l, i) => [String(i + 1), l.name, l.gender === "M" ? "Boy" : "Girl", ""]),
+      columnStyles: { 0: { cellWidth: 10, halign: "center" }, 2: { cellWidth: 22 }, 3: { cellWidth: 70 } }, styles: { fontSize: 9.5, cellPadding: 2.2 }
+    }));
     $("#ll").onclick = (e) => {
       const b = e.target.closest("[data-del]"); if (b) { if (confirm("Remove this learner?")) { S.learners = S.learners.filter((l) => l.id !== b.dataset.del); save(true); render(); } return; }
       const ed = e.target.closest("[data-edit]");
@@ -518,7 +617,7 @@
   function sortLearners() { S.learners.sort((a, b) => a.name.localeCompare(b.name)); }
   function learnersList() {
     if (!S.learners.length) return '<li class="muted small">No learners yet. Add your class list above.</li>';
-    return S.learners.map((l, i) => '<li><span class="muted small" style="width:22px">' + (i + 1) + '.</span><span class="grow" data-edit="' + l.id + '">' + esc(l.name) + '</span><span class="badge ' + (l.gender === "M" ? "" : "gold") + '">' + (l.gender === "M" ? "B" : "G") + '</span><button class="icon-btn" style="color:var(--red);font-size:16px" data-del="' + l.id + '">✕</button></li>').join("");
+    return S.learners.map((l, i) => '<li><span class="muted small" style="width:22px">' + (i + 1) + '.</span><span class="grow" data-edit="' + l.id + '">' + esc(l.name) + '</span><span class="badge ' + (l.gender === "M" ? "" : "gold") + '">' + (l.gender === "M" ? "B" : "G") + '</span><button class="icon-btn" style="color:var(--red);font-size:16px" data-del="' + l.id + '" aria-label="Remove">✕</button></li>').join("");
   }
 
   route("/register/:date", (v, date) => {
@@ -526,12 +625,15 @@
     if (!S.learners.length) { v.innerHTML = '<div class="empty"><div class="big">👥</div><p>Add learners in <a href="#/class">My Class</a> first.</p></div>'; return; }
     const day = S.attendance[date] || {};
     const d = parse(date);
-    v.innerHTML = '<div class="card"><div class="row"><input type="date" id="dt" value="' + esc(date) + '" class="grow"><button class="btn sm gold" id="allP">All present</button></div><p class="small muted" style="margin:8px 0 0">' + DAYS[d.getDay()] + (d.getDay() === 0 || d.getDay() === 6 ? " — weekend" : "") + ' · <span id="sum"></span></p></div>' +
+    v.innerHTML = '<div class="card"><div class="row"><button class="btn sm ghost" id="prev" aria-label="Previous day">‹</button><input type="date" id="dt" value="' + esc(date) + '" class="grow"><button class="btn sm ghost" id="next" aria-label="Next day">›</button></div>' +
+      '<div class="spread" style="margin-top:8px"><span class="small muted">' + DAYS[d.getDay()] + (d.getDay() === 0 || d.getDay() === 6 ? " — weekend" : "") + ' · <span id="sum"></span></span><button class="btn sm gold" id="allP">All present</button></div></div>' +
       '<div class="card">' + S.learners.map((l) => '<div class="att-row" data-l="' + l.id + '"><span class="nm">' + esc(l.name) + '</span><div class="seg">' + ["P", "A", "L"].map((k) => '<button class="' + k + (day[l.id] === k ? " on" : "") + '" data-k="' + k + '">' + k + "</button>").join("") + "</div></div>").join("") + "</div>" +
       '<p class="small muted">P = present · A = absent · L = late. Saved automatically.</p>';
-    const summary = () => { const vals = Object.values(S.attendance[date] || {}); $("#sum").textContent = vals.filter((x) => x === "P").length + " present, " + vals.filter((x) => x === "A").length + " absent, " + vals.filter((x) => x === "L").length + " late, " + (S.learners.length - vals.length) + " not marked"; };
+    const summary = () => { const vals = Object.values(S.attendance[date] || {}); $("#sum").textContent = vals.filter((x) => x === "P").length + " present, " + vals.filter((x) => x === "A").length + " absent, " + vals.filter((x) => x === "L").length + " late" + (S.learners.length - vals.length ? ", " + (S.learners.length - vals.length) + " not marked" : ""); };
     summary();
     $("#dt").onchange = (e) => (location.hash = "#/register/" + e.target.value);
+    $("#prev").onclick = () => { let x = addDays(d, -1); while (x.getDay() === 0 || x.getDay() === 6) x = addDays(x, -1); location.hash = "#/register/" + iso(x); };
+    $("#next").onclick = () => { let x = addDays(d, 1); while (x.getDay() === 0 || x.getDay() === 6) x = addDays(x, 1); location.hash = "#/register/" + iso(x); };
     v.addEventListener("click", (e) => {
       const b = e.target.closest("[data-k]"); if (!b) return;
       const row = b.closest("[data-l]"); S.attendance[date] = S.attendance[date] || {}; S.attendance[date][row.dataset.l] = b.dataset.k;
@@ -541,48 +643,81 @@
   });
 
   route("/attendance-summary", (v) => {
-    chrome("Attendance Summary", { back: "#/class", tab: "class" });
     const now = new Date(); const m = (location.hash.split("?m=")[1]) || (now.getFullYear() + "-" + pad(now.getMonth() + 1));
     const dates = Object.keys(S.attendance).filter((d) => d.startsWith(m)).sort();
+    const monthName = MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4);
     const rows = S.learners.map((l) => { let p = 0, a = 0, lt = 0; dates.forEach((d) => { const x = S.attendance[d][l.id]; if (x === "P") p++; else if (x === "A") a++; else if (x === "L") lt++; }); const tot = p + a + lt; return { l, p, a, lt, rate: tot ? ((p + lt) / tot) * 100 : null }; });
-    const html = '<div class="doc"><h1>Attendance Summary</h1><h2>' + esc(gradeLabel(S.profile.grade)) + " · " + esc(MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4)) + " · " + dates.length + " school days recorded</h2>" + schoolHeader("") +
-      '<table><thead><tr><th>#</th><th>Name</th><th>Present</th><th>Late</th><th>Absent</th><th>Attendance %</th></tr></thead><tbody>' +
-      rows.map((r, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(r.l.name) + "</td><td>" + r.p + "</td><td>" + r.lt + "</td><td>" + r.a + "</td><td>" + (r.rate == null ? "–" : Math.round(r.rate) + "%") + "</td></tr>").join("") + "</tbody></table></div>";
-    chrome("Attendance Summary", { back: "#/class", tab: "class", actions: [{ label: "🖨 PDF", fn: () => doPrint(html, "Attendance " + m, false) }] });
-    v.innerHTML = '<div class="card"><label>Month</label><input type="month" id="mon" value="' + m + '"></div><div class="preview">' + html + "</div>";
+    const sheet = () => pdfSheet("Attendance summary", slug("Attendance " + monthName) + ".pdf", () => P.table({
+      school: S.profile.school || "School", title: "Attendance Summary", subtitle: classLabel() + " · " + monthName, info: [["Teacher", teacherName()], ["School days recorded", String(dates.length)], ["Learners", String(S.learners.length)]],
+      head: [["#", "Name", "Present", "Late", "Absent", "Attendance %"]],
+      body: rows.map((r, i) => [String(i + 1), r.l.name, String(r.p), String(r.lt), String(r.a), r.rate == null ? "–" : Math.round(r.rate) + "%"]),
+      columnStyles: { 0: { cellWidth: 10, halign: "center" }, 2: { halign: "center", cellWidth: 20 }, 3: { halign: "center", cellWidth: 20 }, 4: { halign: "center", cellWidth: 20 }, 5: { halign: "center", cellWidth: 28, fontStyle: "bold" } },
+      styles: { fontSize: 9.5, cellPadding: 2.2 }, signatures: ["Class teacher", "Head"]
+    }));
+    chrome("Attendance Summary", { back: "#/class", tab: "class", actions: [{ label: "📄 PDF", fn: sheet }] });
+    v.innerHTML = '<div class="card"><label>Month</label><input type="month" id="mon" value="' + m + '"><p class="small muted">' + dates.length + ' school days recorded.</p></div>' +
+      '<div class="card"><table class="tt"><thead><tr><th style="text-align:left">Name</th><th>P</th><th>L</th><th>A</th><th>%</th></tr></thead><tbody>' +
+      rows.map((r) => '<tr><td style="text-align:left">' + esc(r.l.name) + "</td><td>" + r.p + "</td><td>" + r.lt + "</td><td>" + r.a + "</td><td><b>" + (r.rate == null ? "–" : Math.round(r.rate) + "%") + "</b></td></tr>").join("") + "</tbody></table></div>" +
+      '<button class="btn block gold" id="pdfA">📄 Share / save PDF</button>';
     $("#mon").onchange = (e) => { location.hash = "#/attendance-summary?m=" + e.target.value; };
+    $("#pdfA").onclick = sheet;
   });
   route("/attendance-summary\\?m=([0-9-]+)", (v) => handler("/attendance-summary")(v));
 
-  // Mark book
+  // ---------- Mark book ----------
+  function markbookPdf() {
+    const as = S.assessments.slice().sort((a, b) => a.date.localeCompare(b.date));
+    return P.table({
+      school: S.profile.school || "School", title: "Mark Book", subtitle: classLabel() + " · " + S.year, orientation: as.length > 6 ? "landscape" : "portrait",
+      info: [["Teacher", teacherName()], ["Assessments", String(as.length)], ["Learners", String(S.learners.length)]],
+      head: [["Name"].concat(as.map((a) => a.subject.split(" ")[0] + "\n" + a.title + "\n(/" + a.outOf + ")"))],
+      body: S.learners.map((l) => [l.name].concat(as.map((a) => (a.marks[l.id] != null ? String(a.marks[l.id]) : "–")))),
+      columnStyles: { 0: { cellWidth: 44, fontStyle: "bold" } }, styles: { fontSize: 8.5, halign: "center" },
+      didParseCell: (d) => { if (d.column.index === 0) d.cell.styles.halign = "left"; }
+    });
+  }
   route("/marks", (v) => {
-    chrome("Mark Book", { back: "#/class", tab: "class", actions: [{ label: "Export CSV", fn: exportCSV }] });
+    chrome("Mark Book", { back: "#/class", tab: "class", actions: [{ label: "📄 PDF", fn: () => S.assessments.length ? pdfSheet("Mark book", "Mark-book-" + today() + ".pdf", markbookPdf) : toast("No assessments yet") }] });
     const list = S.assessments.slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     v.innerHTML = '<div class="card"><h2>New assessment</h2><label>Title</label><input id="ti" placeholder="e.g. Week 4 test, Mid-term exam">' +
-      '<div class="fields2"><div><label>Learning area</label><select id="su">' + subjectOptions("Mathematics") + '</select></div><div><label>Out of</label><input id="oo" type="number" value="20" min="1"></div></div>' +
+      '<div class="fields2"><div><label>Learning area</label><select id="su">' + subjectOptions("Mathematics") + '</select></div><div><label>Out of</label><input id="oo" type="number" value="20" min="1" inputmode="numeric"></div></div>' +
       '<label>Date</label><input type="date" id="da" value="' + today() + '"><div class="btns"><button class="btn" id="cr">Create &amp; enter marks</button></div></div>' +
-      (list.length ? '<div class="card"><h2>Assessments</h2><div class="list">' + list.map((a) => {
+      (list.length ? '<div class="card"><div class="spread"><h2>Assessments</h2><button class="btn sm ghost" id="csv">Export CSV</button></div><div class="list">' + list.map((a) => {
         const vals = S.learners.map((l) => pct(a, l)).filter((x) => x != null); const avg = vals.length ? Math.round(vals.reduce((x, y) => x + y, 0) / vals.length) : null;
-        return '<a class="item" href="#/assessment/' + a.id + '"><div class="grow"><b>' + esc(a.title) + '</b><div class="meta">' + esc(a.subject) + " · " + fmt(a.date) + " · out of " + a.outOf + '</div></div><span class="badge">' + (avg == null ? "no marks" : "avg " + avg + "%") + '</span><span class="chev">›</span></a>';
+        return '<a class="item" href="#/assessment/' + a.id + '"><span class="sic">' + subjIcon(a.subject) + '</span><div class="grow"><b>' + esc(a.title) + '</b><div class="meta">' + esc(a.subject) + " · " + fmt(a.date) + " · out of " + a.outOf + '</div></div><span class="badge">' + (avg == null ? "no marks" : "avg " + avg + "%") + '</span><span class="chev">›</span></a>';
       }).join("") + "</div></div>" : "");
     $("#cr").onclick = () => {
       const a = { id: uid(), title: $("#ti").value.trim() || "Test", subject: $("#su").value, outOf: Number($("#oo").value) || 100, date: $("#da").value || today(), marks: {} };
       S.assessments.push(a); save(true); location.hash = "#/assessment/" + a.id;
     };
+    if ($("#csv")) $("#csv").onclick = exportCSV;
   });
   route("/assessment/:id", (v, id) => {
     const a = S.assessments.find((x) => x.id === id); if (!a) { location.hash = "#/marks"; return; }
-    chrome(a.title, { back: "#/marks", tab: "class" });
+    const sheet = () => pdfSheet("Mark list", slug(a.subject + " " + a.title) + ".pdf", () => {
+      const scored = S.learners.map((l) => ({ l, p: pct(a, l) }));
+      const ranked = scored.filter((x) => x.p != null).sort((x, y) => y.p - x.p); ranked.forEach((x, i) => (x.pos = i > 0 && Math.abs(ranked[i - 1].p - x.p) < 0.05 ? ranked[i - 1].pos : i + 1));
+      const avg = ranked.length ? Math.round(ranked.reduce((s, x) => s + x.p, 0) / ranked.length) : null;
+      return P.table({
+        school: S.profile.school || "School", title: "Mark List", subtitle: a.subject + " · " + a.title + " · " + fmt(a.date),
+        info: [["Class", classLabel()], ["Out of", String(a.outOf)], ["Class average", avg == null ? "–" : avg + "%"]],
+        head: [["#", "Name", "Mark", "%", "Position", "Rating"]],
+        body: scored.map((x, i) => [String(i + 1), x.l.name, a.marks[x.l.id] != null ? String(a.marks[x.l.id]) : "–", x.p == null ? "–" : Math.round(x.p) + "%", x.pos ? String(x.pos) : "–", rating(x.p)]),
+        columnStyles: { 0: { cellWidth: 10, halign: "center" }, 2: { cellWidth: 18, halign: "center" }, 3: { cellWidth: 18, halign: "center" }, 4: { cellWidth: 20, halign: "center" }, 5: { cellWidth: 30 } },
+        styles: { fontSize: 9.5, cellPadding: 2.2 }, signatures: ["Class teacher", "Head"]
+      });
+    });
+    chrome(a.title, { back: "#/marks", tab: "class", actions: [{ label: "📄 PDF", fn: sheet }] });
     if (!S.learners.length) { v.innerHTML = '<div class="empty"><p>Add learners in <a href="#/class">My Class</a> first.</p></div>'; return; }
     v.innerHTML = '<div class="card"><div class="spread"><div><b>' + esc(a.subject) + '</b><div class="muted small">' + fmt(a.date) + " · out of " + a.outOf + '</div></div><div id="stats" class="small muted" style="text-align:right"></div></div></div>' +
       '<div class="card">' + S.learners.map((l) => '<div class="att-row"><span class="nm">' + esc(l.name) + '</span><span class="small muted" data-p="' + l.id + '" style="width:44px;text-align:right"></span><input class="mark-input" inputmode="decimal" data-m="' + l.id + '" value="' + esc(a.marks[l.id] != null ? a.marks[l.id] : "") + '" placeholder="–"></div>').join("") + "</div>" +
-      '<div class="btns"><button class="btn danger" id="delA">Delete assessment</button></div>';
+      '<div class="btns"><button class="btn gold" id="pdfM">📄 Mark list PDF</button><button class="btn danger" id="delA">Delete</button></div>';
     const stats = () => {
       const scored = S.learners.map((l) => ({ l, p: pct(a, l) })).filter((x) => x.p != null).sort((x, y) => y.p - x.p);
       S.learners.forEach((l) => { const p = pct(a, l); $('[data-p="' + l.id + '"]').textContent = p == null ? "" : Math.round(p) + "%"; });
       if (!scored.length) { $("#stats").textContent = "No marks yet"; return; }
       const avg = scored.reduce((x, y) => x + y.p, 0) / scored.length;
-      $("#stats").innerHTML = "Average <b>" + Math.round(avg) + "%</b><br>Highest " + Math.round(scored[0].p) + "% · Pass (≥50%) " + scored.filter((x) => x.p >= 50).length + "/" + scored.length;
+      $("#stats").innerHTML = "Average <b>" + Math.round(avg) + "%</b><br>Highest " + Math.round(scored[0].p) + "% · Pass (50%+) " + scored.filter((x) => x.p >= 50).length + "/" + scored.length;
     };
     stats();
     v.addEventListener("input", (e) => {
@@ -592,6 +727,7 @@
       e.target.style.borderColor = ""; save(); stats();
     });
     v.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.m) { const ins = $$("[data-m]"); const i = ins.indexOf(e.target); if (ins[i + 1]) ins[i + 1].focus(); } });
+    $("#pdfM").onclick = sheet;
     $("#delA").onclick = () => { if (!confirm("Delete this assessment and its marks?")) return; S.assessments = S.assessments.filter((x) => x.id !== id); save(true); location.hash = "#/marks"; };
   });
   function csvCell(x) { x = String(x == null ? "" : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; }
@@ -603,40 +739,56 @@
     saveFile("noma-markbook-" + today() + ".csv", "text/csv", lines.map((r) => r.map(csvCell).join(",")).join("\n"));
   }
 
-  // Reports
+  // ---------- Reports ----------
   route("/reports", (v) => {
     const t = Number((location.hash.split("?t=")[1]) || termOf(today()).term || 1);
     const rd = reportData(t);
-    const allDocs = () => rd.rows.slice().sort((a, b) => (a.pos || 999) - (b.pos || 999)).map((r) => reportDoc(rd, r, t)).join("");
-    chrome("Term Reports", { back: "#/class", tab: "class", actions: rd.rows.length ? [{ label: "🖨 Print all", fn: () => doPrint(allDocs(), "Reports Term " + t, false) }] : [] });
     const sorted = rd.rows.slice().sort((a, b) => (a.pos || 999) - (b.pos || 999));
+    const all = () => pdfSheet("Term " + t + " reports (" + sorted.length + ")", slug("Reports Term " + t + " " + S.year + " " + classLabel()) + ".pdf", () => reportsPdf(t, sorted));
+    const merit = () => pdfSheet("Class results / merit list", slug("Merit list Term " + t + " " + S.year) + ".pdf", () => P.table({
+      school: S.profile.school || "School", title: "Class Results – Merit List", subtitle: classLabel() + " · Term " + t + " " + S.year, orientation: rd.subjects.length > 5 ? "landscape" : "portrait",
+      info: [["Teacher", teacherName()], ["Learners ranked", String(rd.total)], ["Learning areas", String(rd.subjects.length)]],
+      head: [["Pos", "Name"].concat(rd.subjects.map((s) => s.replace("Physical Education and Arts", "PE & Arts").replace("Science and Technology", "Sci & Tech"))).concat(["Average"])],
+      body: sorted.map((r) => [r.pos ? String(r.pos) : "–", r.l.name].concat(rd.subjects.map((s) => (r.subj[s] != null ? Math.round(r.subj[s]) + "%" : "–"))).concat([r.avg != null ? Math.round(r.avg) + "%" : "–"])),
+      columnStyles: { 0: { cellWidth: 12, halign: "center", fontStyle: "bold" }, 1: { cellWidth: 48, fontStyle: "bold" } }, styles: { fontSize: 8.6, halign: "center" },
+      didParseCell: (d) => { if (d.column.index === 1) d.cell.styles.halign = "left"; }, signatures: ["Class teacher", "Head"]
+    }));
+    chrome("Term Reports", { back: "#/class", tab: "class", actions: rd.rows.length ? [{ label: "📄 All", fn: all }] : [] });
     v.innerHTML = '<div class="card"><div class="chips">' + [1, 2, 3].map((x) => '<button class="chip' + (x === t ? " on" : "") + '" data-t="' + x + '">Term ' + x + "</button>").join("") + "</div>" +
-      '<p class="small muted" style="margin-bottom:0">Averages come from the Mark Book assessments dated within the term. Tap a learner to edit their comment.</p></div>' +
+      '<p class="small muted" style="margin-bottom:0">Averages come from Mark Book assessments dated within the term. Tap a learner to edit their comment.</p>' +
+      (S.learners.length ? '<div class="btns"><button class="btn gold" id="allR">📄 All reports PDF</button><button class="btn ghost" id="meritB">🏆 Merit list PDF</button></div>' : "") + "</div>" +
       (!S.learners.length ? '<div class="empty"><p>Add learners in <a href="#/class">My Class</a> first.</p></div>' :
         '<div class="card"><div class="list">' + sorted.map((r) => '<a class="item" href="#/report/' + t + "/" + r.l.id + '"><span class="badge' + (r.pos && r.pos <= 3 ? " gold" : "") + '" style="min-width:38px;text-align:center">' + (r.pos || "–") + '</span><div class="grow"><b>' + esc(r.l.name) + '</b><div class="bar" style="margin-top:5px"><i style="width:' + (r.avg || 0) + '%"></i></div></div><b>' + (r.avg != null ? Math.round(r.avg) + "%" : "–") + '</b><span class="chev">›</span></a>').join("") + "</div></div>");
     $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#/reports?t=" + b.dataset.t)));
+    if ($("#allR")) { $("#allR").onclick = all; $("#meritB").onclick = merit; }
   });
   route("/reports\\?t=([123])", (v) => handler("/reports")(v));
   route("/report/:t/:lid", (v, t, lid) => {
     t = Number(t);
     const rd = reportData(t); const row = rd.rows.find((r) => r.l.id === lid); if (!row) { location.hash = "#/reports"; return; }
     const key = t + "|" + lid;
-    chrome(row.l.name, { back: "#/reports?t=" + t, tab: "class", actions: [{ label: "🖨 PDF", fn: () => doPrint(reportDoc(rd, row, t), "Report " + row.l.name, false) }] });
+    const sheet = () => pdfSheet("Report – " + row.l.name, slug("Report " + row.l.name + " Term " + t) + ".pdf", () => reportsPdf(t, [row]));
+    chrome(row.l.name, { back: "#/reports?t=" + t, tab: "class", actions: [{ label: "📄 PDF", fn: sheet }] });
     const cur = S.comments[key] != null ? S.comments[key] : autoComment(row.avg, row.l.name);
-    v.innerHTML = '<div class="card"><label>Class teacher\'s comment</label><textarea id="cm" rows="3">' + esc(cur) + '</textarea><div class="btns"><button class="btn sm ghost" id="auto">Use suggested comment</button></div></div><div class="preview" id="pv">' + reportDoc(rd, row, t) + "</div>";
-    $("#cm").oninput = (e) => { S.comments[key] = e.target.value; save(); $("#pv").innerHTML = reportDoc(rd, row, t); };
+    const att = attendanceFor(lid, t);
+    v.innerHTML = '<div class="grid2 g3"><div class="card stat"><div class="n">' + (row.avg != null ? Math.round(row.avg) + "%" : "–") + '</div><div class="l">Average</div></div><div class="card stat"><div class="n">' + (row.pos ? row.pos + "/" + rd.total : "–") + '</div><div class="l">Position</div></div><div class="card stat"><div class="n">' + (att.days ? Math.round(((att.p + att.l) / att.days) * 100) + "%" : "–") + '</div><div class="l">Attendance</div></div></div>' +
+      '<div class="card"><h2>Learning areas</h2><ul class="list">' + (rd.subjects.length ? rd.subjects.map((s) => '<li><span class="sic">' + subjIcon(s) + '</span><span class="grow">' + esc(s) + '<div class="bar" style="margin-top:4px"><i style="width:' + (row.subj[s] || 0) + '%"></i></div></span><b>' + (row.subj[s] != null ? Math.round(row.subj[s]) + "%" : "–") + "</b></li>").join("") : '<li class="muted small">No marks recorded this term.</li>') + "</ul></div>" +
+      '<div class="card"><label style="margin-top:0">Class teacher\'s comment</label><textarea id="cm" rows="3">' + esc(cur) + '</textarea><div class="btns"><button class="btn sm ghost" id="auto">Use suggested comment</button></div></div>' +
+      '<button class="btn block gold" id="pdfR">📄 Share / save report PDF</button>';
+    $("#cm").oninput = (e) => { S.comments[key] = e.target.value; save(); };
     $("#auto").onclick = () => { delete S.comments[key]; save(true); render(); };
+    $("#pdfR").onclick = sheet;
   });
 
-  // More
+  // ---------- More ----------
   route("/more", (v) => {
     chrome("More", { tab: "more" });
     const item = (href, ic, t, d) => '<a class="item" href="' + href + '"><span style="font-size:22px">' + ic + '</span><div class="grow"><b>' + t + '</b><div class="meta">' + d + '</div></div><span class="chev">›</span></a>';
     v.innerHTML = '<div class="card"><div class="list">' +
-      item("#/lessons", "📝", "Lesson plans", "Daily lesson plans, printable") +
+      item("#/lessons", "📝", "Lesson plans", "Official MoPSE format, PDF") +
       item("#/timetable", "🗓️", "Timetable", "Your weekly class timetable") +
-      item("#/topics", "📚", "My Topic Bank", "Add your own syllabus topics") +
-      item("#/attendance-summary", "📅", "Attendance summary", "Monthly totals, printable") +
+      item("#/topics", "📚", "Syllabus topics &amp; My Topic Bank", "See the syllabus topics or add your own") +
+      item("#/attendance-summary", "📅", "Attendance summary", "Monthly totals, PDF") +
       "</div></div><div class=\"card\"><div class=\"list\">" +
       item("#/settings", "⚙️", "Profile &amp; term dates", "School, class, term calendar") +
       item("#/backup", "💾", "Backup &amp; restore", "Keep your work safe") +
@@ -644,38 +796,46 @@
   });
 
   route("/timetable", (v) => {
-    const tt = S.timetable; const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-    const doc = () => '<div class="doc"><h1>Class Timetable</h1><h2>' + esc(gradeLabel(S.profile.grade) + (S.profile.className ? " " + S.profile.className : "")) + " · " + S.year + "</h2>" + schoolHeader("") +
-      "<table><thead><tr><th>Time</th>" + days.map((d) => "<th>" + d + "</th>").join("") + "</tr></thead><tbody>" + tt.periods.map((p, i) => "<tr><td><b>" + esc(p) + "</b></td>" + days.map((d, j) => "<td>" + esc(tt.cells[j + "-" + i] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
-    chrome("Timetable", { back: "#/more", tab: "more", actions: [{ label: "🖨 PDF", fn: () => doPrint(doc(), "Timetable", true) }] });
-    v.innerHTML = '<p class="small muted">Tap a cell to type a learning area. Edit the times in the first column.</p><div class="card tt-wrap"><table class="tt"><thead><tr><th style="min-width:92px">Time</th>' + days.map((d) => "<th>" + d + "</th>").join("") + "</tr></thead><tbody>" +
+    const tt = S.timetable; const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+    const sheet = () => pdfSheet("Class timetable", slug("Timetable " + classLabel()) + ".pdf", () => P.table({
+      school: S.profile.school || "School", title: "Class Timetable", subtitle: classLabel() + " · " + S.year, orientation: "landscape",
+      info: [["Teacher", teacherName()], ["Class", classLabel()], ["Year", String(S.year)]],
+      head: [["Time"].concat(days)], body: tt.periods.map((p, i) => [p].concat(days.map((d, j) => tt.cells[j + "-" + i] || ""))),
+      columnStyles: { 0: { cellWidth: 34, fontStyle: "bold" } }, styles: { fontSize: 9.5, cellPadding: 2.6, halign: "center", valign: "middle" },
+      didParseCell: (d) => { if (d.section === "body" && /break|lunch/i.test(String(d.row.raw[0]) + " " + String(d.cell.raw))) { d.cell.styles.fillColor = [255, 244, 207]; d.cell.styles.fontStyle = "bold"; } }
+    }));
+    chrome("Timetable", { back: "#/more", tab: "more", actions: [{ label: "📄 PDF", fn: sheet }] });
+    v.innerHTML = '<p class="small muted">Tap a cell to type a learning area. Edit the times in the first column.</p><div class="card tt-wrap"><table class="tt"><thead><tr><th style="min-width:92px">Time</th>' + days.map((d) => "<th>" + d.slice(0, 3) + "</th>").join("") + "</tr></thead><tbody>" +
       tt.periods.map((p, i) => '<tr><td><input data-p="' + i + '" value="' + esc(p) + '"></td>' + days.map((d, j) => '<td><input data-c="' + j + "-" + i + '" value="' + esc(tt.cells[j + "-" + i] || "") + '" list="subjList"></td>').join("") + "</tr>").join("") +
-      '</tbody></table><datalist id="subjList">' + D.SUBJECTS.concat(["Break", "Lunch", "Assembly", "Sports", "Clubs"]).map((s) => '<option value="' + esc(s) + '">').join("") + "</datalist></div>" +
-      '<div class="btns"><button class="btn ghost" id="addP">+ Add period</button><button class="btn ghost" id="rmP">− Remove last</button></div>';
+      '</tbody></table><datalist id="subjList">' + D.SUBJECTS.concat(["Break", "Lunch", "Assembly", "Sports", "Clubs", "Library", "Guidance & Counselling"]).map((s) => '<option value="' + esc(s) + '">').join("") + "</datalist></div>" +
+      '<div class="btns"><button class="btn ghost" id="addP">+ Add period</button><button class="btn ghost" id="rmP">− Remove last</button></div><button class="btn block gold" id="pdfT" style="margin-top:8px">📄 Share / save PDF</button>';
     v.addEventListener("input", (e) => { if (e.target.dataset.p != null) tt.periods[Number(e.target.dataset.p)] = e.target.value; else if (e.target.dataset.c) tt.cells[e.target.dataset.c] = e.target.value; else return; save(); });
     $("#addP").onclick = () => { tt.periods.push(""); save(true); render(); };
     $("#rmP").onclick = () => { if (tt.periods.length > 1 && confirm("Remove the last period?")) { tt.periods.pop(); save(true); render(); } };
+    $("#pdfT").onclick = sheet;
   });
 
   route("/topics", (v) => {
-    chrome("My Topic Bank", { back: "#/more", tab: "more" });
-    v.innerHTML = '<div class="card"><p class="small muted" style="margin-top:0">Type topics from your official syllabus. When topics exist here for a grade and learning area, Noma uses them (in order, split across the 3 terms) instead of the built-in starter topics.</p>' +
-      '<div class="fields2"><div><label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + '</select></div><div><label>Learning area</label><select id="s">' + subjectOptions("Mathematics") + "</select></div></div>" +
-      '<label>My topics — one per line, "Topic: sub-topic; sub-topic"</label><textarea id="tx" rows="10" placeholder="Fractions: Halves; Quarters; Equivalent fractions&#10;Measures: Length; Mass"></textarea>' +
-      '<div class="btns"><button class="btn" id="sv">Save topics</button><button class="btn ghost" id="cp">Start from built-in</button></div></div>' +
-      '<div class="card"><h2>Built-in starter topics</h2><div id="bi" class="small"></div></div>';
+    chrome("Syllabus Topics", { back: "#/more", tab: "more" });
+    v.innerHTML = '<div class="card"><div class="fields2"><div><label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + '</select></div><div><label>Learning area</label><select id="s">' + subjectOptions("Mathematics") + "</select></div></div></div>" +
+      '<div class="card"><div class="spread"><h2>Syllabus topics</h2><span class="badge" id="src"></span></div><p class="small muted" style="margin-top:0">Noma spreads these across the year in order: first third in Term 1, second in Term 2, last in Term 3.</p><div id="bi" class="small"></div></div>' +
+      '<div class="card"><h2>My Topic Bank</h2><p class="small muted" style="margin-top:0">To use your own topics, type one per line as <i>Topic: sub-topic; sub-topic</i>. When this box has topics, Noma uses them instead of the built-in ones for this grade and learning area.</p>' +
+      '<textarea id="tx" rows="9" placeholder="Fractions: Halves; Quarters; Equivalent fractions&#10;Measures: Length; Mass"></textarea>' +
+      '<div class="btns"><button class="btn" id="sv">Save my topics</button><button class="btn ghost" id="cp">Copy built-in to edit</button></div></div>';
     const k = () => $("#s").value + "|" + $("#g").value;
     const toText = (arr) => arr.map(([t, subs]) => t + (subs && subs.length ? ": " + subs.join("; ") : "")).join("\n");
     const load = () => {
       $("#tx").value = toText(S.customTopics[k()] || []);
       const b = D.topicsFor($("#s").value, $("#g").value);
-      $("#bi").innerHTML = b.length ? "<ol style='padding-left:18px;margin:0'>" + b.map(([t, subs]) => "<li><b>" + esc(t) + "</b> – <span class='muted'>" + esc(subs.join("; ")) + "</span></li>").join("") + "</ol>" : "<span class='muted'>None for this combination.</span>";
+      const per = Math.ceil(b.length / 3);
+      $("#src").textContent = S.customTopics[k()] ? "Using My Topic Bank" : "MoPSE syllabus";
+      $("#bi").innerHTML = b.length ? b.map(([t, subs], i) => (i % per === 0 ? '<div class="term-h">Term ' + (Math.floor(i / per) + 1) + "</div>" : "") + "<div class='topic'><b>" + esc(t) + "</b><div class='muted'>" + esc(subs.join(" · ")) + "</div></div>").join("") : "<span class='muted'>None for this combination.</span>";
     };
     $("#g").onchange = load; $("#s").onchange = load; load();
     $("#sv").onclick = () => {
       const arr = $("#tx").value.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf(":"); return i < 0 ? [l, [l]] : [l.slice(0, i).trim(), l.slice(i + 1).split(";").map((x) => x.trim()).filter(Boolean)]; });
       if (arr.length) S.customTopics[k()] = arr; else delete S.customTopics[k()];
-      save(true); toast(arr.length ? arr.length + " topics saved" : "Custom topics cleared — built-in topics will be used");
+      save(true); load(); toast(arr.length ? arr.length + " topics saved" : "Cleared — syllabus topics will be used");
     };
     $("#cp").onclick = () => { $("#tx").value = toText(D.topicsFor($("#s").value, $("#g").value)); };
   });
@@ -687,7 +847,7 @@
     v.innerHTML = '<div class="card"><h2>About you</h2><div class="fields2"><div><label>Title</label><select data-p="title">' + ["", "Mr", "Mrs", "Ms", "Miss", "Dr"].map((x) => opt(x, x || "—", p.title)).join("") + "</select></div><div>" + inp("name", "Full name", "e.g. Rudo Chikore") + "</div></div>" +
       inp("school", "School", "e.g. Mufakose 3 Primary School") + '<div class="fields2"><div>' + inp("district", "District", "e.g. Harare Central") + '</div><div><label>Province</label><select data-p="province">' + opt("", "—", p.province) + D.PROVINCES.map((x) => opt(x, x, p.province)).join("") + "</select></div></div>" +
       '<div class="fields2"><div><label>Grade I teach</label><select data-p="grade">' + gradeOptions(p.grade) + "</select></div><div>" + inp("className", "Class name", "e.g. 4 Blue") + "</div></div>" + inp("head", "School head's name (optional)", "") + "</div>" +
-      '<div class="card"><h2>School calendar</h2><p class="small muted" style="margin-top:0">Check the official Ministry of Primary and Secondary Education calendar and adjust these dates. They control the week-ending dates in your schemes.</p>' +
+      '<div class="card"><h2>School calendar</h2><p class="small muted" style="margin-top:0">Check the official Ministry of Primary and Secondary Education school calendar and adjust these dates. They set the week-ending dates in your schemes.</p>' +
       '<label>Year</label><input type="number" id="yr" value="' + S.year + '">' +
       [0, 1, 2].map((i) => '<div class="fields2"><div><label>Term ' + (i + 1) + ' opens</label><input type="date" data-t="' + i + '" data-k="start" value="' + esc(S.terms[i].start) + '"></div><div><label>Term ' + (i + 1) + ' closes</label><input type="date" data-t="' + i + '" data-k="end" value="' + esc(S.terms[i].end) + '"></div></div>').join("") +
       '<p class="small muted" id="wk"></p></div><button class="btn block" id="done">Save</button>';
@@ -708,7 +868,7 @@
   route("/backup", (v) => {
     chrome("Backup & Restore", { back: "#/more", tab: "more" });
     const size = Math.round(JSON.stringify(S).length / 1024);
-    v.innerHTML = '<div class="card"><h2>Your data stays on your phone</h2><p class="small muted">Noma works fully offline and never uploads your data. Make a backup file regularly and keep a copy (e.g. send it to yourself on WhatsApp or email, or save it to Google Drive) so you never lose your work if your phone is lost or reset.</p><p class="small">Current data: ~' + size + " KB · " + S.schemes.length + " schemes · " + S.lessons.length + " lesson plans · " + S.learners.length + " learners</p>" +
+    v.innerHTML = '<div class="card"><h2>Your data stays on your phone</h2><p class="small muted">Noma works fully offline and never uploads your data. Make a backup file regularly and keep a copy (for example send it to yourself on WhatsApp or email, or save it to Google Drive) so you never lose your work.</p><p class="small">Current data: ~' + size + " KB · " + S.schemes.length + " schemes · " + S.lessons.length + " lesson plans · " + S.learners.length + " learners</p>" +
       '<button class="btn block" id="bk">💾 Save backup file</button></div>' +
       '<div class="card"><h2>Restore</h2><p class="small muted">Choose a Noma backup file (.json). This replaces the data on this phone.</p><input type="file" id="rf" accept=".json,application/json,text/plain"></div>' +
       '<div class="card"><h2>Start afresh</h2><button class="btn danger block" id="rs">Erase everything</button></div>';
@@ -717,7 +877,7 @@
       const f = e.target.files[0]; if (!f) return;
       const rd = new FileReader();
       rd.onload = () => {
-        try { const d = JSON.parse(rd.result); if (!d || !Array.isArray(d.schemes)) throw new Error("bad"); if (!confirm("Replace all data on this phone with this backup?")) return; S = Object.assign(defaults(), d); save(true); toast("Backup restored ✓"); location.hash = "#/"; }
+        try { const d = JSON.parse(rd.result); if (!d || !Array.isArray(d.schemes)) throw new Error("bad"); if (!confirm("Replace all data on this phone with this backup?")) return; S = migrate(Object.assign(defaults(), d)); save(true); toast("Backup restored ✓"); location.hash = "#/"; }
         catch (err) { toast("That is not a valid Noma backup file"); }
       };
       rd.readAsText(f);
@@ -727,10 +887,10 @@
 
   route("/about", (v) => {
     chrome("About Noma", { back: "#/more", tab: "more" });
-    v.innerHTML = '<div class="hero"><div class="greet">Noma</div><div class="sub">"Noma" — helping teachers work smart. Free forever, no adverts, no account, no internet needed.</div></div>' +
-      '<div class="card stack small"><p><b>What Noma does</b><br>Generates schemes of work, lesson plans, class registers, mark books, term reports with positions, and timetables — all printable or saveable as PDF.</p>' +
-      '<p><b>About the curriculum content</b><br>Built-in topics are starter suggestions organised by the Heritage-Based Curriculum learning areas for ECD A to Grade 7. Always check your scheme against the official MoPSE syllabus for your grade, and use My Topic Bank to add exact syllabus topics.</p>' +
-      '<p><b>Privacy</b><br>Everything is stored only on this phone. Use Backup &amp; Restore to keep a copy.</p><p class="muted">Version 1.0.0 · Open source · Made for Zimbabwean teachers 🇿🇼</p></div>';
+    v.innerHTML = '<div class="hero"><div class="greet">Noma</div><div class="sub">Helping Zimbabwean teachers work smart. Free forever — no adverts, no account, no data bundles needed.</div></div>' +
+      '<div class="card stack small"><p><b>What Noma does</b><br>Generates schemes of work and lesson plans in the official MoPSE formats, and keeps your class register, mark book, term reports with positions and timetable — all shareable as professional PDFs.</p>' +
+      '<p><b>Curriculum</b><br>Learning areas follow the Heritage-Based Curriculum 2024–2030: Indigenous Language, English Language, Mathematics, Science and Technology, Social Science, and Physical Education and Arts. Topics come from the Ministry of Primary and Secondary Education syllabuses and teacher\'s guides (scope and sequence charts) for ECD A to Grade 7. Always check against the syllabus copy at your school, and use My Topic Bank for any changes.</p>' +
+      '<p><b>Privacy</b><br>Everything is stored only on this phone. Use Backup &amp; Restore to keep a copy.</p><p class="muted">Version 2 · Open source (MIT) · PDFs made with jsPDF · Made for Zimbabwean teachers 🇿🇼</p></div>';
   });
 
   render();
