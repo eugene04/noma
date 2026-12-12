@@ -207,3 +207,29 @@ details summary { cursor: pointer; font-weight: 600; color: var(--green); paddin
 .sheet-actions .btn { justify-content: flex-start; padding: 14px 16px; }
 .btn:disabled { opacity: .7; }
 .btn.gold { box-shadow: 0 1px 0 rgba(0,0,0,.08); }
+
+/* v3: lessons per week, lesson-based schemes */
+.check.lpw { padding: 8px 10px; }
+.check.lpw > label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; flex: 1; font-weight: 600; color: inherit; font-size: inherit; text-transform: none; letter-spacing: 0; }
+.check.lpw > label span { flex: 1; }
+.check.lpw > label small { flex-basis: 100%; padding-left: 30px; }
+.check small.ok { color: var(--green); font-weight: 600; }
+.lpw-in { display: flex; flex-direction: column; align-items: center; flex: none; }
+.lpw-in input { width: 58px; padding: 6px 4px; text-align: center; margin: 0; }
+.lpw-in small { font-size: 10.5px; }
+.req { color: #c0392b; }
+.wk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 2px 6px; }
+.wk-head .wk { font-size: 15px; }
+.wk-head input { width: auto; padding: 6px 8px; margin: 0; }
+.lesson-card { padding: 12px 14px; }
+.lesson-card .lh { display: flex; gap: 10px; align-items: flex-start; }
+.lesson-card .ln { flex: none; min-width: 44px; text-align: center; background: #eef7f1; color: var(--green); border-radius: 10px; padding: 4px 6px; font-weight: 800; font-size: 13px; line-height: 1.2; }
+.lesson-card .ln small { display: block; font-weight: 600; font-size: 10.5px; color: var(--muted, #667); }
+.lesson-card .obj { font-size: 13px; white-space: pre-line; margin: 6px 0 0; color: var(--ink); }
+.lesson-card .pg { display: inline-block; font-size: 11px; font-weight: 700; color: #7a5a00; background: #fff4cf; border-radius: 6px; padding: 1px 6px; margin-top: 4px; }
+.preview tr.wk-start td { border-top: 2px solid #0b6b3a; }
+.tt-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.topic-t { font-weight: 800; color: var(--green); margin: 10px 0 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .3px; }
+details.topic summary { cursor: pointer; padding: 4px 0; }
+details.topic .pg, .pg { display: inline-block; font-size: 11px; font-weight: 700; color: #7a5a00; background: #fff4cf; border-radius: 6px; padding: 1px 6px; }
+details.topic ol { margin: 4px 0 8px; padding-left: 22px; }

@@ -119,7 +119,7 @@ window.NomaPDF = (function () {
       school: o.school, title: "Scheme of Work", subtitle: o.subject + "  •  " + o.grade + "  •  Term " + o.term + " " + o.year,
       cols: 4,
       info: [["Teacher", o.teacher], ["Class", o.className], ["Learning area", o.subject], ["Term / Year", "Term " + o.term + ", " + o.year],
-        ["District", o.district], ["Weeks", String(o.rows.length)], ["Time allocation", o.periods || ""], ["Syllabus", o.syllabus || "MoPSE"]]
+        ["District", o.district], ["Weeks", String(o.weeks || o.rows.length)], ["Lessons per week", o.periods || ""], ["Syllabus", o.syllabus || "MoPSE"]]
     });
     y = sectionTitle(doc, "General aims", y + 1);
     y = paragraph(doc, "By the end of the term, learners should be able to:", y + 1, { size: 8.8, color: MUTED });
@@ -134,21 +134,41 @@ window.NomaPDF = (function () {
       yy += lines.length * 3.9 + 0.6; if (i < half) yL = yy; else yR = yy;
     });
     y = Math.max(yL, yR) + 2;
-    const body = o.rows.map((r) => [r.week, { content: r.topic + "\n" + r.content, _t: clean(r.topic), _c: clean(r.content) }, r.objectives, r.competencies, r.som, r.media, r.methods, r.evaluation].map((c) => (typeof c === "string" ? clean(c) : c)));
+    const lessons = o.rows.some((r) => r.lesson);
+    const topicCell = (r) => ({ content: r.topic + "\n" + r.content, _t: clean(r.topic), _c: clean(r.content) });
+    const tc = lessons ? 2 : 1;
+    const body = o.rows.map((r) => (lessons
+      ? [r.week, r.lesson || "", topicCell(r), r.objectives, r.competencies, r.som, r.media, r.methods, r.evaluation]
+      : [r.week, topicCell(r), r.objectives, r.competencies, r.som, r.media, r.methods, r.evaluation]).map((c) => (typeof c === "string" ? clean(c) : c)));
+    const head = lessons
+      ? ["Week ending", "Lesson", "Content / Topic", "Objectives", "Competencies / Skills", "S.O.M", "Media", "Methods / activities", "Evaluation"]
+      : ["Week ending", "Content / Topic", "Objectives", "Competencies / Skills / Knowledge", "S.O.M", "Media", "Suggested methods / activities", "Evaluation"];
+    const widths = lessons ? [19, 15, 37, 54, 27, 30, 27, 34, 30] : [20, 40, 53, 30, 30, 29, 35, 36];
+    const colStyles = {}; widths.forEach((w, i) => (colStyles[i] = { cellWidth: w }));
+    colStyles[0] = Object.assign(colStyles[0], { fontStyle: "bold", textColor: GREEN_D });
+    if (lessons) colStyles[1] = Object.assign(colStyles[1], { fontStyle: "bold", textColor: GREEN_D, halign: "center" });
     doc.autoTable(Object.assign(tableBase(doc), {
       startY: y,
-      head: [["Week ending", "Content / Topic", "Objectives", "Competencies / Skills / Knowledge", "S.O.M", "Media", "Suggested methods / activities", "Evaluation"]],
+      head: [head],
       body, rowPageBreak: "avoid",
-      columnStyles: { 0: { cellWidth: 20, fontStyle: "bold", textColor: GREEN_D }, 1: { cellWidth: 40 }, 2: { cellWidth: 53 }, 3: { cellWidth: 30 }, 4: { cellWidth: 30 }, 5: { cellWidth: 29 }, 6: { cellWidth: 35 }, 7: { cellWidth: 36 } },
-      willDrawCell: (d) => { if (d.section === "body" && d.column.index === 1) d.cell.text = []; },
+      columnStyles: colStyles,
+      alternateRowStyles: lessons ? {} : tableBase(doc).alternateRowStyles,
+      didParseCell: (d) => {
+        if (!lessons || d.section !== "body") return;
+        const r = o.rows[d.row.index];
+        d.cell.styles.fillColor = r.band % 2 ? [241, 248, 243] : [255, 255, 255];
+        if (r.weekStart && d.row.index > 0) { d.cell.styles.lineWidth = { top: 0.6, right: 0.1, bottom: 0.1, left: 0.1 }; }
+      },
+      willDrawCell: (d) => { if (d.section === "body" && d.column.index === tc) d.cell.text = []; },
       didDrawCell: (d) => {
-        if (d.section !== "body" || d.column.index !== 1) return;
+        if (d.section !== "body" || d.column.index !== tc) return;
         const raw = d.cell.raw, pad = 1.8, x = d.cell.x + pad, wcell = d.cell.width - pad * 2;
+        const lh = (8 * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
         let yy = d.cell.y + pad + 2.6;
         doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(...GREEN_D);
-        doc.splitTextToSize(raw._t, wcell).forEach((ln) => { doc.text(ln, x, yy); yy += 3.55; });
+        doc.splitTextToSize(raw._t, wcell).forEach((ln) => { doc.text(ln, x, yy); yy += lh; });
         doc.setFont("helvetica", "normal"); doc.setTextColor(...INK);
-        doc.splitTextToSize(raw._c, wcell).forEach((ln) => { doc.text(ln, x, yy); yy += 3.55; });
+        doc.splitTextToSize(raw._c, wcell).forEach((ln) => { doc.text(ln, x, yy); yy += lh; });
       },
       didDrawPage: runningHeader(doc, o.school + "  •  Scheme of Work  •  " + o.subject + "  •  " + o.grade + "  •  Term " + o.term + " " + o.year)
     }));
@@ -186,9 +206,9 @@ window.NomaPDF = (function () {
     const ev = [["Strengths", o.strengths], ["Weaknesses", o.weaknesses], ["Way forward", o.wayForward]];
     doc.autoTable(Object.assign(tableBase(doc), {
       startY: y + 1,
-      body: ev.map(([k, v]) => [k, clean(v) || "\n\n"]),
+      body: ev.map(([k, v]) => [k, clean(v) || ""]),
       columnStyles: { 0: { cellWidth: 30, fontStyle: "bold", fillColor: TINT, textColor: GREEN_D } },
-      styles: Object.assign(tableBase(doc).styles, { fontSize: 9, minCellHeight: 14 })
+      styles: Object.assign(tableBase(doc).styles, { fontSize: 9, minCellHeight: Math.min(14, Math.max(8, (H(doc) - 28 - y) / 3)) })
     }));
     y = doc.lastAutoTable.finalY;
     signatures(doc, y, ["Teacher's signature", "Supervisor's comment & signature"]);

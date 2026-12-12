@@ -28,36 +28,36 @@ window.NOMA_DATA = (function () {
     "Social Science", "Physical Education and Arts"];
 
   const SUBJECT_INFO = {
-    "Mathematics": { icon: "➗", periods: "8 x 30 min", aims: [
+    "Mathematics": { icon: "➗", periods: "6 x 30 min", aims: [
       "recall, recognise and use mathematical symbols, terms and definitions",
       "carry out calculations accurately, estimate and approximate to an appropriate degree of accuracy",
       "read, interpret and use tables, charts and graphs",
       "solve problems showing steps, and interpret and apply Mathematics in life situations",
       "explore mathematical ideas and come up with innovations and conclusions"] },
-    "English Language": { icon: "🔤", periods: "6 x 30 min", aims: [
+    "English Language": { icon: "🔤", periods: "9 x 30 min", aims: [
       "develop the four macro skills: listening/observing, speaking/signing, reading and writing/brailling",
       "appreciate English as a medium of instruction and of wider communication",
       "read fluently with understanding for information and enjoyment",
       "write a variety of functional and creative texts accurately",
       "develop problem solving, critical thinking, collaboration and communication skills"] },
-    "Indigenous Language": { icon: "🗣️", periods: "6 x 30 min", aims: [
+    "Indigenous Language": { icon: "🗣️", periods: "8 x 30 min", aims: [
       "communicate confidently and correctly in the indigenous language",
       "appreciate heritage, patriotism and national identity through language and literature",
       "read and write a variety of texts in the indigenous language",
       "develop Unhu/Ubuntu/Vumunhu values found in oral and written literature"] },
-    "Science and Technology": { icon: "🔬", periods: "6 x 30 min", aims: [
+    "Science and Technology": { icon: "🔬", periods: "9 x 30 min", aims: [
       "develop scientific skills of observing, investigating, recording and communicating",
       "apply scientific and technological knowledge to solve everyday problems",
       "use and manage natural resources, soil, water, plants and animals sustainably",
       "design and make simple technological devices using local materials",
       "use ICT tools safely and responsibly"] },
-    "Social Science": { icon: "🏛️", periods: "5 x 30 min", aims: [
+    "Social Science": { icon: "🏛️", periods: "10 x 30 min", aims: [
       "appreciate their identity, family history and local and national heritage",
       "develop patriotism, national identity and respect for national symbols and values",
       "understand their rights and responsibilities as children and citizens",
       "develop Unhu/Ubuntu/Vumunhu, moral values and religious tolerance",
       "acquire life skills for healthy living, work and enterprise"] },
-    "Physical Education and Arts": { icon: "🎨", periods: "5 x 30 min", aims: [
+    "Physical Education and Arts": { icon: "🎨", periods: "8 x 30 min", aims: [
       "develop physical fitness, motor skills and healthy lifestyles",
       "acquire game, athletic, aquatic and gymnastic skills safely",
       "participate in mass displays, music, dance, drama and visual arts",

@@ -108,6 +108,47 @@
   }
   function thisFriday() { const d = new Date(); const day = d.getDay(); return iso(addDays(d, day === 6 ? -1 : day === 0 ? -2 : 5 - day)); }
 
+  // ---------- syllabus + timetable ----------
+  const SYL = window.NOMA_SYLLABUS || {};
+  const SYL_SHORT = { "Mathematics": "Junior Mathematics Syllabus 2024-2030", "Indigenous Language": "Junior Indigenous Languages Syllabus 2024-2030", "Physical Education and Arts": "Junior PE and Arts Syllabus 2024-2030", "Social Science": "Junior Social Science Syllabus 2024-2030" };
+  function sylUnits(subject, grade) { const s = SYL[canon(subject)]; const u = s && s.grades && s.grades[String(grade)]; return u && u.length ? u : null; }
+  const pageText = (p) => (p == null ? "p. __" : Array.isArray(p) ? "pp. " + p[0] + "-" + p[1] : "p. " + p);
+  // Split a grade's syllabus units into three terms, in syllabus order, balanced by number of objectives.
+  // Mathematics and Indigenous Language strands are taught every term, so each strand is split in three;
+  // other learning areas follow the syllabus order through the year.
+  function splitThirds(units, term) {
+    const total = units.reduce((a, u) => a + u.o.length, 0) || 1; let cum = 0;
+    return units.filter((u) => { const t = Math.min(3, Math.floor(((cum + u.o.length / 2) / total) * 3) + 1); cum += u.o.length; return t === term; });
+  }
+  function unitsForTerm(units, term, subject) {
+    if (!["Mathematics", "Indigenous Language"].includes(canon(subject || ""))) return splitThirds(units, term);
+    const topics = Array.from(new Set(units.map((u) => u.t)));
+    return topics.flatMap((t) => splitThirds(units.filter((u) => u.t === t), term));
+  }
+  // Map whatever a teacher typed in a timetable cell (Maths, Eng, Nde, S.S, S.T, P.E …) to a learning area.
+  function ttSubject(txt) {
+    const t = String(txt || "").toLowerCase().replace(/[^a-z]/g, "");
+    if (!t) return null;
+    if (/^(break|lunch|assembly|cocurricular|clubs|sport|library|guidance|devotion|tea)/.test(t)) return null;
+    if (/^math/.test(t)) return "Mathematics";
+    if (/^eng/.test(t)) return "English Language";
+    if (/^(ss|soc|heritage|frme|family)/.test(t)) return "Social Science";
+    if (/^(st|sci|agric|ict)/.test(t)) return "Science and Technology";
+    if (/^(pe|physical|art|vpa|music|dance|drama)/.test(t)) return "Physical Education and Arts";
+    if (/^(il|indig|nde|isinde|sho|chisho|tonga|venda|tshiv|shang|xits|kalanga|ikalanga|nambya|sotho|sesotho|tswana|setswana|chewa|chichewa|barwe|chibarwe|koisan|tjwao|sign|zsl|language)/.test(t)) return "Indigenous Language";
+    return null;
+  }
+  function ttSlots(subject) {
+    const tt = S.timetable, out = [];
+    for (let d = 0; d < 5; d++) tt.periods.forEach((p, i) => { if (ttSubject(tt.cells[d + "-" + i]) === canon(subject)) out.push({ day: d, time: String(p).replace(/\s*(break|lunch).*$/i, "") }); });
+    return out;
+  }
+  function defaultPerWeek(subject) {
+    const s = SYL[canon(subject)]; if (s && s.periods) return s.periods;
+    return parseInt(((D.SUBJECT_INFO[canon(subject)] || {}).periods) || "6", 10) || 6;
+  }
+  function lessonsPerWeek(subject) { return ttSlots(subject).length || defaultPerWeek(subject); }
+
   // ---------- scheme generation ----------
   function topicsFor(subject, grade) {
     const custom = S.customTopics[subject + "|" + grade];
@@ -115,86 +156,151 @@
     return D.topicsFor(subject, grade);
   }
   function aimsFor(subject) { return ((D.SUBJECT_INFO[canon(subject)] || {}).aims || []).join("\n"); }
-  function objectivesFor(subject, sub, r) {
+  const lc = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+  // The units (sub-topics) a scheme covers this term: from the official syllabus where Noma has it,
+  // otherwise from My Topic Bank or the built-in topic list.
+  function schemeUnits(subject, grade, term, r) {
+    const custom = S.customTopics[subject + "|" + grade];
+    const syl = !(custom && custom.length) && sylUnits(subject, grade);
+    if (syl) return { source: "syllabus", units: unitsForTerm(syl, term, subject).map((u) => ({ topic: u.t, sub: u.s, obj: u.o.slice(), act: u.a || [], res: u.r || [], content: u.c || [], page: u.p })) };
+    const all = topicsFor(subject, grade);
+    const per = Math.ceil(all.length / 3) || 1;
+    let mine = all.slice((term - 1) * per, term * per); if (!mine.length) mine = all.slice(-per);
     const pool = D.OBJECTIVES[canon(subject)] || D.OBJECTIVES["Social Science"];
-    const s = sub.charAt(0).toLowerCase() + sub.slice(1);
-    return "By the end of the week learners should be able to:\n" + pick(pool, 3, r).map((o, i) => (i + 1) + ". " + o.replace("{s}", s)).join("\n");
+    const units = [];
+    mine.forEach(([t, subs]) => (subs && subs.length ? subs : [t]).forEach((s) => units.push({
+      topic: t, sub: s, obj: pick(pool, 6, r).map((o) => o.replace("{s}", lc(s))), act: [], res: [], content: [], page: null
+    })));
+    return { source: custom && custom.length ? "custom" : "builtin", units };
   }
-  function somFor(subject, grade, language) {
+  const PAD = ["apply knowledge of {s} in everyday situations", "complete written exercises on {s} correctly", "explain {s} in their own words", "work cooperatively in groups on tasks about {s}"];
+  const EXTRA_KINDS = ["Practice and application", "Group activity", "Written exercise and correction", "Problem solving and discussion", "Remediation and enrichment"];
+  function threeObjectives(list, start, sub) {
+    const out = [];
+    for (let i = 0; i < list.length && out.length < 3; i++) { const o = list[(start + i) % list.length]; if (!out.includes(o)) out.push(o); }
+    for (let i = 0; out.length < 3 && i < PAD.length; i++) { const o = PAD[i].replace("{s}", lc(sub)); if (!out.includes(o)) out.push(o); }
+    return out;
+  }
+  // Turn units into exactly `slots` lessons: each unit's objectives are introduced three per lesson,
+  // then spare lessons become practice/activity lessons spread over the units in proportion to their size.
+  function planLessons(units, slots) {
+    if (!units.length) return [];
+    let size = 3, base;
+    const chunkUnits = () => units.map((u) => { const c = []; for (let i = 0; i < u.obj.length; i += size) c.push(i); return c.length ? c : [0]; });
+    base = chunkUnits();
+    while (base.reduce((a, c) => a + c.length, 0) > slots && size < 15) { size++; base = chunkUnits(); }
+    const nBase = base.reduce((a, c) => a + c.length, 0);
+    const extra = Math.max(0, slots - nBase);
+    const share = base.map((c) => (c.length / nBase) * extra);
+    const ext = share.map(Math.floor); let left = extra - ext.reduce((a, b) => a + b, 0);
+    share.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { ext[i]++; left--; } });
+    const lessons = [];
+    units.forEach((u, ui) => {
+      base[ui].forEach((start, k) => {
+        const objs = size === 3 ? threeObjectives(u.obj.slice(start, start + 3).concat(u.obj), 0, u.sub) : u.obj.slice(start, start + size);
+        lessons.push({ u, kind: base[ui].length > 1 ? "Part " + (k + 1) + " of " + base[ui].length : "", focus: u.act[k] || "", objs, isNew: true });
+      });
+      for (let k = 0; k < ext[ui]; k++) {
+        const focus = u.act.length ? u.act[(base[ui].length + k) % u.act.length] : "";
+        lessons.push({ u, kind: EXTRA_KINDS[k % EXTRA_KINDS.length], focus, objs: threeObjectives(u.obj, (k * 3 + 1) % Math.max(1, u.obj.length), u.sub), isNew: false });
+      }
+    });
+    return lessons.slice(0, slots);
+  }
+  function somFor(subject, grade, language, page) {
     const name = subject === "Indigenous Language" && language ? language : subject;
-    return name + " Syllabus (MoPSE) p. __\n" + gradeLabel(grade) + " Learner's Book p. __\nTeacher's Guide";
+    const syl = SYL_SHORT[canon(subject)] && sylUnits(subject, grade) ? SYL_SHORT[canon(subject)] : name + " Syllabus (MoPSE)";
+    return syl + ", " + pageText(page) + "\n" + gradeLabel(grade) + " Learner's Book p. __";
   }
+  function objText(objs) { return "By the end of the lesson learners should be able to:\n" + objs.map((o, i) => (i + 1) + ". " + o).join("\n"); }
   function makeRow(subject, grade, topic, subs, weekEnding, r, language) {
     const media = D.MEDIA[canon(subject)] || D.MEDIA["English Language"];
     const methods = D.METHODS[canon(subject)] || D.METHODS["English Language"];
+    const sub = subs[0] || topic;
     return {
-      id: uid(), weekEnding, topic, content: subs.join("; "),
-      objectives: objectivesFor(subject, subs[0] || topic, r),
+      id: uid(), weekEnding, topic, sub, content: subs.join("; "),
+      objectives: objText(threeObjectives([], 0, sub)),
       competencies: pick(D.COMPETENCIES, 3, r).join(", "),
-      methods: pick(methods, 3, r).join(", ") + ", Individual written work",
-      media: pick(media, 3, r).join(", "),
-      refs: somFor(subject, grade, language),
-      evaluation: ""
+      methods: pick(methods, 3, r).join(", "), media: pick(media, 3, r).join(", "),
+      refs: somFor(subject, grade, language, null), evaluation: ""
+    };
+  }
+  function lessonRow(subject, grade, language, ls, weekEnding, week, n, slot, r) {
+    const u = ls.u;
+    const media = u.res.length ? pick(u.res, Math.min(4, u.res.length), r) : pick(D.MEDIA[canon(subject)] || D.MEDIA["English Language"], 3, r);
+    const gm = D.METHODS[canon(subject)] || D.METHODS["English Language"];
+    const acts = ls.focus ? [ls.focus] : [];
+    u.act.filter((a) => a !== ls.focus).slice(0, ls.isNew ? 2 : 1).forEach((a) => acts.push(a));
+    if (acts.length < 3) pick(gm, 3 - acts.length, r).forEach((a) => acts.push(a));
+    let date = "", time = "";
+    if (slot && weekEnding) { date = iso(addDays(parse(weekEnding), slot.day - 4)); time = slot.time; }
+    const lines = [u.sub];
+    if (ls.kind) lines.push(ls.kind + (ls.focus && !ls.isNew ? ": " + ls.focus : ""));
+    else if (u.content.length) lines.push(u.content.slice(0, 3).join("; "));
+    return {
+      id: uid(), weekEnding, week, lesson: n, date, time, topic: u.topic, sub: u.sub, content: lines.join("\n"),
+      objectives: objText(ls.objs), page: u.page,
+      competencies: pick(D.COMPETENCIES, 3, r).join(", "),
+      methods: acts.join(", "), media: media.join(", "),
+      refs: somFor(subject, grade, language, u.page), evaluation: ""
     };
   }
   function generateScheme(opts) {
     const { grade, subject, term, language } = opts;
+    const L = Math.max(1, Math.min(15, Number(opts.perWeek) || lessonsPerWeek(subject)));
     const weeks = termWeeks(term);
-    const all = topicsFor(subject, grade);
-    const per = Math.ceil(all.length / 3) || 1;
-    let mine = all.slice((term - 1) * per, term * per);
-    if (!mine.length) mine = all.slice(-per);
-    const units = [];
-    mine.forEach(([t, subs]) => (subs && subs.length ? subs : [t]).forEach((s) => units.push({ topic: t, sub: s })));
     const r = rng(subject + grade + term + S.year + (opts.seed || ""));
-    const rows = [];
+    const { source, units } = schemeUnits(subject, grade, term, r);
     const revision = weeks.length >= 4 ? 1 : 0;
     const teach = weeks.length - revision;
-    const buckets = Array.from({ length: Math.max(teach, 0) }, () => []);
-    if (units.length) units.forEach((u, k) => buckets[Math.min(teach - 1, Math.floor((k * teach) / units.length))].push(u));
-    let lastTaught = units.length ? [units[0]] : [{ topic: "Topic", sub: "Topic work" }];
-    for (let i = 0; i < teach; i++) {
-      const consolidate = !buckets[i].length;
-      const slice = consolidate ? lastTaught : buckets[i];
-      if (!consolidate) lastTaught = slice;
-      const topics = Array.from(new Set(slice.map((u) => u.topic)));
-      const subs = slice.map((u) => u.sub);
-      const row = makeRow(subject, grade, topics.join(" / "), subs, weeks[i], r, language);
-      if (consolidate) { row.content = "Consolidation, practice and remediation: " + row.content; row.methods = "Remedial work, Enrichment activities, " + row.methods; }
-      rows.push(row);
-    }
+    const plan = planLessons(units, teach * L);
+    const slots = ttSlots(subject);
+    const rows = plan.map((ls, i) => { const w = Math.floor(i / L), n = i % L; return lessonRow(subject, grade, language, ls, weeks[w], w + 1, n + 1, slots[n], r); });
     if (revision) {
-      rows.push({
-        id: uid(), weekEnding: weeks[weeks.length - 1], topic: "Revision and end of term assessment",
-        content: "Revision of the term's work; end of term tests; marking, feedback and remediation.",
-        objectives: "By the end of the week learners should be able to:\n1. answer questions on the term's work confidently.\n2. identify and correct their own errors.\n3. demonstrate mastery of the term's concepts.",
-        competencies: "Critical thinking, Problem solving, Self-management", methods: "Revision exercises, Testing, Group discussion, Remediation",
-        media: "Test papers, Worksheets, Charts", refs: somFor(subject, grade, language), evaluation: ""
-      });
+      const we = weeks[weeks.length - 1];
+      const topics = Array.from(new Set(units.map((u) => u.topic)));
+      for (let n = 0; n < L; n++) {
+        const test = L >= 3 && n === L - 2, fb = L >= 3 && n === L - 1;
+        const tp = topics.length ? topics[n % topics.length] : "Term's work";
+        const slot = slots[n];
+        rows.push({
+          id: uid(), weekEnding: we, week: weeks.length, lesson: n + 1,
+          date: slot ? iso(addDays(parse(we), slot.day - 4)) : "", time: slot ? slot.time : "",
+          topic: test ? "End of term test" : fb ? "Test feedback and remediation" : "Revision", sub: test || fb ? "Term " + term + " work" : tp,
+          content: test ? "Written end of term test on the term's work" : fb ? "Marking, corrections and remediation" : "Revision: " + tp,
+          objectives: objText(test ? ["answer test questions on the term's work independently", "manage time well during the test", "show working and present answers neatly"]
+            : fb ? ["correct mistakes made in the test", "explain the correct answers to the test questions", "identify areas where they need more practice"]
+              : ["recall the main ideas learnt on " + lc(tp), "answer revision questions on " + lc(tp) + " correctly", "apply what they learnt on " + lc(tp) + " to new problems"]),
+          competencies: "Critical thinking, Problem solving, Self-management",
+          methods: test ? "Individual written test" : fb ? "Marking, Corrections, Remedial work" : "Revision exercises, Question and answer, Group discussion",
+          media: test ? "Test papers" : "Worksheets, Charts, Learner's Book", refs: somFor(subject, grade, language, null).replace(/, p\. __/, ""), evaluation: ""
+        });
+      }
     }
     return {
-      id: uid(), grade, subject, language: subject === "Indigenous Language" ? language : "", term, year: S.year,
+      id: uid(), grade, subject, language: subject === "Indigenous Language" ? language : "", term, year: S.year, perWeek: L, source,
       aims: aimsFor(subject), rows, created: Date.now(), updated: Date.now()
     };
   }
+  const weekCount = (s) => new Set(s.rows.map((r) => r.weekEnding || r.id)).size;
 
   function lessonFromRow(scheme, row) {
-    const subs = (row.content || row.topic).replace(/^Consolidation, practice and remediation:\s*/, "").split(/;\s*/);
-    const sub = subs[0];
+    const sub = row.sub || (row.content || row.topic).replace(/^Consolidation, practice and remediation:\s*/, "").split(/;\s*|\n/)[0];
     const media = (row.media || "").split(/,\s*/).filter(Boolean);
+    const acts = (row.methods || "").split(/,\s*/).filter(Boolean);
     const g = scheme.grade;
-    const infant = D.band(g) === "infant";
+    const focus = String(row.content || "").split("\n")[1] || "";
     return {
-      id: uid(), schemeId: scheme.id, date: today(), time: infant ? "30 minutes" : "30 minutes",
-      grade: g, subject: subjectLabel(scheme), topic: row.topic, sub,
+      id: uid(), schemeId: scheme.id, date: row.date || (row.weekEnding ? iso(addDays(parse(row.weekEnding), -4)) : today()), time: row.time ? row.time + " (30 minutes)" : "30 minutes",
+      grade: g, subject: subjectLabel(scheme), topic: row.topic, sub: sub + (focus && !/;/.test(focus) ? " (" + focus + ")" : ""),
       som: (row.refs || "").split("\n").slice(0, 2).join("; "), media: row.media || "",
-      assumed: "Learners have some knowledge of " + sub.charAt(0).toLowerCase() + sub.slice(1) + " from everyday life and previous lessons.",
+      assumed: "Learners have some knowledge of " + lc(sub) + " from everyday life and previous lessons.",
       objectives: (row.objectives || "").replace("By the end of the week", "By the end of the lesson"),
       competencies: row.competencies || "",
       steps: [
         { stage: "Introduction", time: "5 min", content: "Link to previous lesson / learners' experiences", organisation: "Whole class. Teacher asks oral questions on the previous lesson and introduces " + sub + " using " + (media[0] || "a chart") + ".", coaching: "Encourage all learners to respond. Use local examples." },
-        { stage: "Development: Step 1", time: "10 min", content: sub, organisation: "Teacher explains and demonstrates " + sub + " using " + (media.slice(0, 2).join(" and ") || "teaching aids") + ". Learners observe, ask and answer questions.", coaching: "Check understanding with probing questions." },
-        { stage: "Development: Step 2", time: "10 min", content: "Group activity on " + sub, organisation: "Learners work in groups to complete a task on " + sub + " and report back to the class.", coaching: "Move around guiding groups. Assist learners who are struggling." },
+        { stage: "Development: Step 1", time: "10 min", content: sub, organisation: (acts[0] ? acts[0] + ". " : "") + "Teacher explains and demonstrates using " + (media.slice(0, 2).join(" and ") || "teaching aids") + ". Learners observe, ask and answer questions.", coaching: "Check understanding with probing questions." },
+        { stage: "Development: Step 2", time: "10 min", content: acts[1] || "Group activity on " + sub, organisation: "Learners work in groups: " + lc(acts[1] || "complete a task on " + sub) + ", then report back to the class.", coaching: "Move around guiding groups. Assist learners who are struggling." },
         { stage: "Conclusion", time: "5 min", content: "Summary of key points", organisation: "Teacher and learners summarise the lesson through questions and answers. Learners do individual written work.", coaching: "Follow-up questions. Mark work as learners write." }
       ],
       written: "Individual exercise on " + sub + " (Learner's Book page __).",
@@ -259,14 +365,25 @@
 
   // ---------- PDF builders ----------
   const P = window.NomaPDF;
+  const dayShort = (d) => (d ? DAYS[parse(d).getDay()].slice(0, 3) : "");
+  function lessonLabel(r) { return r.lesson ? "L" + r.lesson + (r.date ? "\n" + dayShort(r.date) + " " + fmtShort(r.date).slice(0, 5) : "") + (r.time ? "\n" + String(r.time).split(/[–-]/)[0] : "") : ""; }
   function schemePdf(s) {
+    let band = -1, prevWe = null;
+    const rows = s.rows.map((r) => {
+      const start = r.weekEnding !== prevWe; if (start) { band++; prevWe = r.weekEnding; }
+      return {
+        week: start ? (r.weekEnding ? fmtShort(r.weekEnding) : "") + (r.week ? "\nWeek " + r.week : "") : "", weekStart: start, band,
+        lesson: lessonLabel(r), topic: r.topic, content: r.content, objectives: r.objectives, competencies: r.competencies, som: r.refs, media: r.media, methods: r.methods, evaluation: r.evaluation
+      };
+    });
+    const syl = SYL[canon(s.subject)];
     return P.scheme({
       school: S.profile.school || "School", teacher: teacherName(), district: S.profile.district, head: S.profile.head,
-      className: classLabel(s.grade), term: s.term, year: s.year, subject: subjectLabel(s), grade: gradeLabel(s.grade),
-      periods: (D.SUBJECT_INFO[canon(s.subject)] || {}).periods ? (D.SUBJECT_INFO[canon(s.subject)].periods + " per week") : "",
-      syllabus: "MoPSE " + levelLabel(s.grade),
+      className: classLabel(s.grade), term: s.term, year: s.year, subject: subjectLabel(s), grade: gradeLabel(s.grade), weeks: weekCount(s),
+      periods: s.perWeek ? s.perWeek + " x 30 min" : ((D.SUBJECT_INFO[canon(s.subject)] || {}).periods || ""),
+      syllabus: s.source === "syllabus" && syl ? syl.title.replace(/^Revised /, "") : "MoPSE " + levelLabel(s.grade),
       aims: String(s.aims || "").split("\n").map((a) => a.replace(/^\s*\d+[.)]\s*/, "").trim()).filter((a) => a && !/^learners should/i.test(a)),
-      rows: s.rows.map((r) => ({ week: r.weekEnding ? fmtShort(r.weekEnding) : "", topic: r.topic, content: r.content, objectives: r.objectives, competencies: r.competencies, som: r.refs, media: r.media, methods: r.methods, evaluation: r.evaluation }))
+      rows
     });
   }
   function lessonPdf(l) {
@@ -295,12 +412,18 @@
 
   // ---------- on-screen scheme preview (HTML) ----------
   function schemeDoc(s) {
-    const rows = s.rows.map((r) =>
-      "<tr><td><b>" + esc(r.weekEnding ? fmtShort(r.weekEnding) : "") + "</b></td><td><b>" + esc(r.topic) + "</b>\n" + esc(r.content) + "</td><td>" + esc(r.objectives) +
-      "</td><td>" + esc(r.competencies) + "</td><td>" + esc(r.refs) + "</td><td>" + esc(r.media) + "</td><td>" + esc(r.methods) + "</td><td>" + esc(r.evaluation) + "</td></tr>").join("");
+    const lessons = s.rows.some((r) => r.lesson);
+    let prevWe = null;
+    const rows = s.rows.map((r) => {
+      const start = r.weekEnding !== prevWe; prevWe = r.weekEnding;
+      return "<tr" + (start ? ' class="wk-start"' : "") + "><td><b>" + (start ? esc(r.weekEnding ? fmtShort(r.weekEnding) : "") + (r.week ? "<br><span class='muted'>Wk " + r.week + "</span>" : "") : "") + "</b></td>" +
+        (lessons ? "<td><b>" + esc(lessonLabel(r)).replace(/\n/g, "<br>") + "</b></td>" : "") +
+        "<td><b>" + esc(r.topic) + "</b>\n" + esc(r.content) + "</td><td>" + esc(r.objectives) +
+        "</td><td>" + esc(r.competencies) + "</td><td>" + esc(r.refs) + "</td><td>" + esc(r.media) + "</td><td>" + esc(r.methods) + "</td><td>" + esc(r.evaluation) + "</td></tr>";
+    }).join("");
     return '<div class="doc"><h1>' + esc(S.profile.school || "School") + '</h1><h2>SCHEME OF WORK · ' + esc(subjectLabel(s)) + " · " + esc(gradeLabel(s.grade)) + " · Term " + s.term + " " + s.year + "</h2>" +
       '<div class="aims"><b>General aims — by the end of the term, learners should be able to:</b>\n' + esc(String(s.aims || "").split("\n").map((a) => "• " + a.replace(/^\s*\d+[.)]\s*/, "")).join("\n")) + "</div>" +
-      "<table><thead><tr><th>Week ending</th><th>Content / Topic</th><th>Objectives</th><th>Competencies / Skills</th><th>S.O.M</th><th>Media</th><th>Methods / Activities</th><th>Evaluation</th></tr></thead><tbody>" +
+      "<table><thead><tr><th>Week ending</th>" + (lessons ? "<th>Lesson</th>" : "") + "<th>Content / Topic</th><th>Objectives</th><th>Competencies / Skills</th><th>S.O.M</th><th>Media</th><th>Methods / Activities</th><th>Evaluation</th></tr></thead><tbody>" +
       rows + "</tbody></table></div>";
   }
 
@@ -383,7 +506,7 @@
   function tile(href, ic, t, d) { return '<a class="tile" href="' + href + '"><div class="ic">' + ic + '</div><div class="t">' + esc(t) + '</div><div class="d">' + esc(d) + "</div></a>"; }
   function subjIcon(s) { return (D.SUBJECT_INFO[canon(s)] || {}).icon || "📘"; }
   function schemeItem(s) {
-    return '<a class="item" href="#/scheme/' + s.id + '"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><div><b>' + esc(subjectLabel(s)) + '</b></div><div class="meta">' + esc(gradeLabel(s.grade)) + " · " + s.rows.length + ' weeks</div></div><span class="badge gold">T' + s.term + " " + s.year + '</span><span class="chev">›</span></a>';
+    return '<a class="item" href="#/scheme/' + s.id + '"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><div><b>' + esc(subjectLabel(s)) + '</b></div><div class="meta">' + esc(gradeLabel(s.grade)) + " · " + weekCount(s) + " weeks" + (s.perWeek ? " · " + s.rows.length + " lessons" : "") + '</div></div><span class="badge gold">T' + s.term + " " + s.year + '</span><span class="chev">›</span></a>';
   }
 
   // ======================= VIEWS =======================
@@ -403,8 +526,9 @@
     // This week's (or next teaching week's) scheme rows
     const fri = thisFriday();
     const week = [];
-    S.schemes.forEach((s) => { const r = s.rows.find((x) => x.weekEnding && x.weekEnding >= fri); if (r && r.weekEnding <= iso(addDays(parse(fri), 7 * 6))) week.push({ s, r }); });
-    week.sort((a, b) => a.r.weekEnding.localeCompare(b.r.weekEnding));
+    const td = today();
+    S.schemes.forEach((s) => { const r = s.rows.find((x) => (x.date ? x.date >= td : x.weekEnding && x.weekEnding >= fri)); if (r && r.weekEnding && r.weekEnding <= iso(addDays(parse(fri), 7 * 6))) week.push({ s, r }); });
+    week.sort((a, b) => (a.r.date || a.r.weekEnding).localeCompare(b.r.date || b.r.weekEnding));
     const setupSteps = [!!p.name && !!p.school, S.schemes.length > 0, S.learners.length > 0];
     v.innerHTML =
       '<div class="hero"><div class="greet">' + esc(greet) + (p.name ? ", " + esc((p.title ? p.title + " " : "") + p.name.split(" ").slice(-1)[0]) : "") + '!</div>' +
@@ -413,8 +537,8 @@
         '<a class="gs ' + (setupSteps[0] ? "done" : "") + '" href="#/settings"><span class="n">1</span><span class="grow">Add your name, school and class</span><span class="chev">›</span></a>' +
         '<a class="gs ' + (setupSteps[1] ? "done" : "") + '" href="#/schemes/new"><span class="n">2</span><span class="grow">Generate your first scheme of work</span><span class="chev">›</span></a>' +
         '<a class="gs ' + (setupSteps[2] ? "done" : "") + '" href="#/class"><span class="n">3</span><span class="grow">Add your learners</span><span class="chev">›</span></a></div>' : "") +
-      (week.length ? '<div class="card"><div class="spread"><h2>📅 Teaching this week</h2><span class="small muted">w/e ' + esc(fmt(week[0].r.weekEnding)) + '</span></div><div class="list">' +
-        week.map(({ s, r }) => '<div class="item"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><b>' + esc(subjectLabel(s)) + '</b><div class="meta">' + esc(r.topic) + " — " + esc(r.content.slice(0, 80)) + '</div></div><button class="btn sm ghost" data-lp="' + s.id + "|" + r.id + '">📝 Plan</button></div>').join("") + "</div></div>" : "") +
+      (week.length ? '<div class="card"><div class="spread"><h2>📅 Next lessons</h2><span class="small muted">w/e ' + esc(fmt(week[0].r.weekEnding)) + '</span></div><div class="list">' +
+        week.map(({ s, r }) => '<div class="item"><span class="sic">' + subjIcon(s.subject) + '</span><div class="grow"><b>' + esc(subjectLabel(s)) + '</b>' + (r.lesson ? ' <span class="small muted">· Lesson ' + r.lesson + (r.date ? " · " + esc(dayShort(r.date) + " " + fmtShort(r.date).slice(0, 5)) : "") + (r.time ? " " + esc(String(r.time).split(/[–-]/)[0]) : "") + "</span>" : "") + '<div class="meta">' + esc(r.topic) + " — " + esc(String(r.content || "").split("\n")[0].slice(0, 80)) + '</div></div><button class="btn sm ghost" data-lp="' + s.id + "|" + r.id + '">📝 Plan</button></div>').join("") + "</div></div>" : "") +
       '<div class="grid2 g4">' +
       '<div class="card stat"><div class="n">' + S.schemes.length + '</div><div class="l">Schemes</div></div>' +
       '<div class="card stat"><div class="n">' + S.lessons.length + '</div><div class="l">Lesson plans</div></div>' +
@@ -451,34 +575,49 @@
   route("/schemes/new", (v) => {
     chrome("New Scheme", { back: "#/schemes", tab: "schemes" });
     const tinfo = termOf(today());
-    v.innerHTML = '<div class="card"><h2>Generate schemes of work</h2><p class="muted small" style="margin-top:0">Noma builds each week of the term — topics from the MoPSE syllabus, objectives, competencies, S.O.M, media and methods — in the official scheme format. Everything stays editable.</p>' +
-      '<div class="fields2"><div><label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + '</select></div><div><label>Term</label><select id="t">' + [1, 2, 3].map((t) => opt(t, "Term " + t + " " + S.year, tinfo.term)).join("") + "</select></div></div>" +
-      "<label>Learning areas</label><div class='checks' id='subs'>" + D.SUBJECTS.map((s, i) => '<label class="check"><input type="checkbox" value="' + esc(s) + '"' + (i === 0 ? " checked" : "") + "><span>" + subjIcon(s) + " " + esc(s) + '</span><small class="muted" data-n="' + esc(s) + '"></small></label>').join("") + "</div>" +
+    const ttCount = D.SUBJECTS.reduce((a, s) => a + ttSlots(s).length, 0);
+    v.innerHTML = '<div class="card"><h2>Generate schemes of work</h2><p class="muted small" style="margin-top:0">Noma plans every lesson of the term from the official MoPSE 2024–2030 syllabus for the grade you choose: three objectives per lesson, the syllabus page number, media and activities, in the official scheme format. Everything stays editable.</p>' +
+      '<label>1. Grade <span class="req">*</span></label><select id="g"><option value="">Choose the grade you teach…</option>' + gradeOptions("") + "</select>" +
+      '<label>2. Term</label><select id="t">' + [1, 2, 3].map((t) => opt(t, "Term " + t + " " + S.year, tinfo.term)).join("") + "</select>" +
+      "<label>3. Learning areas and lessons per week</label><div class='checks' id='subs'>" + D.SUBJECTS.map((s, i) =>
+        '<div class="check lpw"><label class="grow"><input type="checkbox" value="' + esc(s) + '"' + (i === 0 ? " checked" : "") + "><span>" + subjIcon(s) + " " + esc(s) + '</span><small class="muted" data-n="' + esc(s) + '"></small></label>' +
+        '<div class="lpw-in"><input type="number" min="1" max="15" inputmode="numeric" data-l="' + esc(s) + '" value="' + lessonsPerWeek(s) + '" aria-label="Lessons per week for ' + esc(s) + '"><small class="muted">per week</small></div></div>').join("") + "</div>" +
       '<div class="row" style="margin-top:6px"><button class="btn sm ghost" id="all">Select all six</button><button class="btn sm ghost" id="none">Clear</button></div>' +
+      '<p class="small muted">' + (ttCount ? "🗓️ Lessons per week come from your timetable (" + ttCount + " lessons). " : "🗓️ Lessons per week are the syllabus time allocations. <b>Import or fill in your timetable</b> to use your own and give every lesson its day and time. ") + '<a href="#/timetable">Timetable</a></p>' +
       '<div id="langWrap" hidden><label>Indigenous language</label><select id="lang">' + D.LANGUAGES.map((l) => opt(l, l, S.profile.language || "ChiShona")).join("") + "</select></div>" +
       '<p class="small muted" id="winfo"></p>' +
-      '<button class="btn block gold" id="gen">⚡ Generate</button>' +
-      '<p class="small muted">Tip: paste exact topics from your syllabus in <a href="#/topics">My Topic Bank</a> and Noma will use them instead.</p></div>';
-    const chosen = () => $$("#subs input:checked").map((i) => i.value);
+      '<button class="btn block gold" id="gen" disabled>⚡ Generate</button>' +
+      '<p class="small muted">Tip: to use your own topics instead, type them in <a href="#/topics">Syllabus Topics</a> → My Topic Bank.</p></div>';
+    const chosen = () => $$("#subs input[type=checkbox]:checked").map((i) => i.value);
     const upd = () => {
+      const g = $("#g").value;
       $("#langWrap").hidden = !chosen().includes("Indigenous Language");
       const t = Number($("#t").value); const w = termWeeks(t); const ts = S.terms[t - 1];
-      $$("[data-n]").forEach((el) => { const n = topicsFor(el.dataset.n, $("#g").value).length; el.textContent = n ? n + " topics/yr" : "no topics"; });
-      $("#winfo").innerHTML = w.length ? "📆 " + w.length + " weeks: " + fmt(ts.start) + " – " + fmt(ts.end) + '. <a href="#/settings">Change term dates</a>' : '<b>Set term dates first</b> in <a href="#/settings">Settings</a>.';
-      $("#gen").textContent = "⚡ Generate " + (chosen().length > 1 ? chosen().length + " schemes" : "scheme");
+      $$("[data-n]").forEach((el) => {
+        if (!g) { el.textContent = ""; return; }
+        const custom = S.customTopics[el.dataset.n + "|" + g];
+        const su = !(custom && custom.length) && sylUnits(el.dataset.n, g);
+        if (su) { const tu = unitsForTerm(su, t, el.dataset.n); const ps = tu.map((u) => [].concat(u.p)).flat(); el.textContent = "✓ Syllabus: " + tu.length + " sub-topics this term, pp. " + Math.min(...ps) + "–" + Math.max(...ps); el.className = "ok"; }
+        else { const n = topicsFor(el.dataset.n, g).length; el.textContent = custom && custom.length ? n + " topics from My Topic Bank" : n ? n + " suggested topics/yr (page numbers to fill in)" : "no topics"; el.className = "muted"; }
+      });
+      $("#winfo").innerHTML = w.length ? "📆 " + w.length + " weeks: " + fmt(ts.start) + " – " + fmt(ts.end) + ' (last week: revision and test). <a href="#/settings">Change term dates</a>' : '<b>Set term dates first</b> in <a href="#/settings">Settings</a>.';
+      const n = chosen().length;
+      $("#gen").disabled = !g || !n;
+      $("#gen").textContent = !g ? "Choose a grade first" : "⚡ Generate " + (n > 1 ? n + " schemes" : "scheme") + " for " + gradeLabel(g);
     };
     $("#g").onchange = upd; $("#t").onchange = upd; $("#subs").onchange = upd;
-    $("#all").onclick = () => { $$("#subs input").forEach((i) => (i.checked = true)); upd(); };
-    $("#none").onclick = () => { $$("#subs input").forEach((i) => (i.checked = false)); upd(); };
+    $("#all").onclick = () => { $$("#subs input[type=checkbox]").forEach((i) => (i.checked = true)); upd(); };
+    $("#none").onclick = () => { $$("#subs input[type=checkbox]").forEach((i) => (i.checked = false)); upd(); };
     upd();
     $("#gen").onclick = () => {
-      const t = Number($("#t").value), subs = chosen();
+      const t = Number($("#t").value), subs = chosen(), g = $("#g").value;
+      if (!g) { toast("Choose a grade first"); $("#g").focus(); return; }
       if (!subs.length) { toast("Choose at least one learning area"); return; }
       if (!termWeeks(t).length) { toast("Please set term dates in Settings first"); return; }
       S.profile.language = $("#lang").value;
-      const made = subs.map((s) => generateScheme({ grade: $("#g").value, subject: s, term: t, language: $("#lang").value }));
+      const made = subs.map((s) => generateScheme({ grade: g, subject: s, term: t, language: $("#lang").value, perWeek: Number(($$('[data-l]').find((i) => i.dataset.l === s) || {}).value) }));
       S.schemes.push(...made); save(true);
-      toast(made.length > 1 ? made.length + " schemes generated ✓" : "Scheme generated ✓");
+      toast(made.length > 1 ? made.length + " schemes generated ✓" : "Scheme generated ✓ (" + made[0].rows.length + " lessons)");
       location.hash = made.length > 1 ? "#/schemes" : "#/scheme/" + made[0].id;
     };
   });
@@ -489,16 +628,24 @@
   route("/scheme/:id", (v, id) => {
     const s = findScheme(id); if (!s) { location.hash = "#/schemes"; return; }
     chrome(subjectLabel(s) + " · " + gradeLabel(s.grade), { back: "#/schemes", tab: "schemes", actions: [{ label: "📄 PDF", fn: () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s)) }] });
-    const fields = [["objectives", "Objectives"], ["competencies", "Competencies / skills / knowledge"], ["refs", "S.O.M (source of matter)"], ["media", "Media"], ["methods", "Suggested methods / activities"], ["evaluation", "Evaluation"]];
-    const weekCard = (r, i) => '<div class="card week-card" data-row="' + r.id + '"><div class="spread"><div><span class="wk">Week ' + (i + 1) + '</span> <span class="muted small">· ending</span></div><input type="date" data-f="weekEnding" value="' + esc(r.weekEnding) + '" style="width:auto;padding:6px 8px"></div>' +
-      '<label>Topic</label><textarea data-f="topic" rows="1">' + esc(r.topic) + '</textarea><label>Content</label><textarea data-f="content">' + esc(r.content) + "</textarea>" +
-      "<details><summary>Objectives, competencies, S.O.M, media, methods, evaluation</summary>" + fields.map(([f, l]) => "<label>" + l + '</label><textarea data-f="' + f + '"' + (f === "objectives" || f === "refs" ? ' rows="4"' : "") + ">" + esc(r[f]) + "</textarea>").join("") + "</details>" +
-      '<div class="btns"><button class="btn sm ghost" data-act="lesson">📝 Lesson plan</button><button class="btn sm ghost" data-act="up" aria-label="Move up">↑</button><button class="btn sm ghost" data-act="down" aria-label="Move down">↓</button><button class="btn sm danger" data-act="del">Delete</button></div></div>';
-    v.innerHTML = '<div class="card"><div class="spread"><div><b>Term ' + s.term + " " + s.year + '</b><div class="muted small">' + s.rows.length + " weeks · edited " + fmt(new Date(s.updated)) + '</div></div><span class="badge">✓ Auto-saved</span></div>' +
+    const fields = [["topic", "Topic"], ["content", "Sub-topic / content"], ["objectives", "Objectives (3 per lesson)"], ["competencies", "Competencies / skills / knowledge"], ["refs", "S.O.M (source of matter)"], ["media", "Media"], ["methods", "Suggested methods / activities"], ["evaluation", "Evaluation"]];
+    const lessonCard = (r) => {
+      const objs = String(r.objectives || "").split("\n").filter((x) => /^\d+[.)]/.test(x.trim())).join("\n") || r.objectives;
+      const pg = (String(r.refs || "").match(/pp?\. \d+(-\d+)?/) || [])[0];
+      return '<div class="card lesson-card" data-row="' + r.id + '"><div class="lh"><div class="ln">' + (r.lesson ? "L" + r.lesson : "•") + (r.date ? "<small>" + esc(dayShort(r.date)) + "</small>" : "") + (r.time ? "<small>" + esc(String(r.time).split(/[–-]/)[0]) + "</small>" : "") + '</div>' +
+        '<div class="grow"><b>' + esc(r.topic) + '</b><div class="small">' + esc(String(r.content || "").split("\n").join(" · ")) + '</div><div class="obj">' + esc(objs) + "</div>" + (pg ? '<span class="pg">📖 Syllabus ' + esc(pg) + "</span>" : "") + "</div></div>" +
+        "<details><summary>Edit this lesson</summary>" + fields.map(([f, l]) => "<label>" + l + '</label><textarea data-f="' + f + '"' + (f === "objectives" || f === "refs" || f === "content" ? ' rows="4"' : f === "topic" ? ' rows="1"' : "") + ">" + esc(r[f]) + "</textarea>").join("") + "</details>" +
+        '<div class="btns"><button class="btn sm" data-act="lesson">📝 Lesson plan</button><button class="btn sm ghost" data-act="up" aria-label="Move up">↑</button><button class="btn sm ghost" data-act="down" aria-label="Move down">↓</button><button class="btn sm danger" data-act="del">Delete</button></div></div>';
+    };
+    const groups = []; s.rows.forEach((r) => { const g = groups[groups.length - 1]; if (g && g.we === r.weekEnding) g.rows.push(r); else groups.push({ we: r.weekEnding, rows: [r] }); });
+    const weeksHtml = groups.map((g, i) => '<div class="wk-head"><div><span class="wk">Week ' + (g.rows[0].week || i + 1) + '</span> <span class="muted small">· ' + g.rows.length + " lesson" + (g.rows.length > 1 ? "s" : "") + ' · ending</span></div><input type="date" data-wk="' + i + '" value="' + esc(g.we || "") + '"></div>' + g.rows.map(lessonCard).join("")).join("");
+    const pages = s.rows.map((r) => String(r.refs || "").match(/pp?\. (\d+)(?:-(\d+))?/)).filter(Boolean).flatMap((m) => [Number(m[1]), Number(m[2] || m[1])]);
+    v.innerHTML = '<div class="card"><div class="spread"><div><b>Term ' + s.term + " " + s.year + '</b><div class="muted small">' + groups.length + " weeks · " + s.rows.length + " lessons" + (s.perWeek ? " (" + s.perWeek + " a week)" : "") + " · edited " + fmt(new Date(s.updated)) + '</div></div><span class="badge">✓ Auto-saved</span></div>' +
+      (s.source === "syllabus" ? '<p class="small" style="margin:8px 0 0">📖 From the ' + esc(SYL[canon(s.subject)].title) + (pages.length ? ", pages " + Math.min(...pages) + "–" + Math.max(...pages) : "") + ".</p>" : s.perWeek ? '<p class="small muted" style="margin:8px 0 0">Noma doesn\'t have this syllabus yet, so fill in the page numbers in S.O.M.</p>' : "") +
       '<div class="btns"><button class="btn gold" id="pdfBtn">📄 Share / save PDF</button><a class="btn ghost" href="#/scheme/' + id + '/preview">👁 Preview</a></div>' +
       '<details><summary>General aims</summary><textarea id="aims" rows="6">' + esc(s.aims) + "</textarea></details></div>" +
-      '<div id="weeks">' + s.rows.map(weekCard).join("") + "</div>" +
-      '<div class="btns"><button class="btn ghost" id="addw">+ Add week</button><button class="btn ghost" id="regen">↻ Regenerate</button></div>' +
+      '<div id="weeks">' + weeksHtml + "</div>" +
+      '<div class="btns"><button class="btn ghost" id="addw">+ Add lesson</button><button class="btn ghost" id="regen">↻ Regenerate</button></div>' +
       '<div class="btns"><button class="btn ghost" id="dup">Duplicate</button><button class="btn ghost" id="share">Share as text</button><button class="btn danger" id="delS">Delete</button></div>';
     const touch = () => { s.updated = Date.now(); save(); };
     $("#pdfBtn").onclick = () => pdfSheet("Scheme of work", schemeFile(s), () => schemePdf(s));
@@ -507,28 +654,36 @@
       const card = e.target.closest("[data-row]"); const f = e.target.dataset.f; if (!card || !f) return;
       const row = s.rows.find((r) => r.id === card.dataset.row); if (row) { row[f] = e.target.value; touch(); }
     });
+    $("#weeks").addEventListener("change", (e) => {
+      const wi = e.target.dataset.wk; if (wi == null) return;
+      const g = groups[Number(wi)], nv = e.target.value; if (!g || !nv) return;
+      g.rows.forEach((r) => { if (r.date && g.we) r.date = iso(addDays(parse(nv), Math.round((parse(r.date) - parse(g.we)) / 864e5))); r.weekEnding = nv; });
+      touch(); save(true); render();
+    });
     $("#weeks").addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const card = b.closest("[data-row]"); const idx = s.rows.findIndex((r) => r.id === card.dataset.row); const row = s.rows[idx];
       if (b.dataset.act === "lesson") { const l = lessonFromRow(s, row); S.lessons.push(l); save(true); location.hash = "#/lesson/" + l.id; return; }
-      if (b.dataset.act === "del") { if (!confirm("Delete this week?")) return; s.rows.splice(idx, 1); }
-      if (b.dataset.act === "up" && idx > 0) [s.rows[idx - 1], s.rows[idx]] = [s.rows[idx], s.rows[idx - 1]];
-      if (b.dataset.act === "down" && idx < s.rows.length - 1) [s.rows[idx + 1], s.rows[idx]] = [s.rows[idx], s.rows[idx + 1]];
+      if (b.dataset.act === "del") { if (!confirm("Delete this lesson?")) return; s.rows.splice(idx, 1); }
+      const swap = (j) => { const a = s.rows[idx], o = s.rows[j]; ["weekEnding", "week", "lesson", "date", "time"].forEach((k) => { const t = a[k]; a[k] = o[k]; o[k] = t; }); s.rows[idx] = o; s.rows[j] = a; };
+      if (b.dataset.act === "up" && idx > 0) swap(idx - 1);
+      if (b.dataset.act === "down" && idx < s.rows.length - 1) swap(idx + 1);
       touch(); save(true); render();
     });
     $("#addw").onclick = () => {
       const last = s.rows[s.rows.length - 1];
-      const we = last && last.weekEnding ? iso(addDays(parse(last.weekEnding), 7)) : "";
-      s.rows.push(makeRow(s.subject, s.grade, "New topic", ["Content"], we, rng(uid()), s.language)); touch(); save(true); render();
+      const r = makeRow(s.subject, s.grade, "New topic", ["Content"], last ? last.weekEnding : "", rng(uid()), s.language);
+      if (last && last.lesson) { r.week = last.week; r.lesson = last.lesson + 1; }
+      s.rows.push(r); touch(); save(true); render();
       setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 50);
     };
     $("#regen").onclick = () => {
-      if (!confirm("Regenerate all weeks? Your edits to this scheme will be replaced.")) return;
-      const fresh = generateScheme({ grade: s.grade, subject: s.subject, term: s.term, language: s.language, seed: uid() });
-      s.rows = fresh.rows; touch(); save(true); render(); toast("Regenerated");
+      if (!confirm("Regenerate all lessons? Your edits to this scheme will be replaced.")) return;
+      const fresh = generateScheme({ grade: s.grade, subject: s.subject, term: s.term, language: s.language, perWeek: s.perWeek, seed: uid() });
+      s.rows = fresh.rows; s.perWeek = fresh.perWeek; s.source = fresh.source; touch(); save(true); render(); toast("Regenerated");
     };
     $("#dup").onclick = () => { const c = JSON.parse(JSON.stringify(s)); c.id = uid(); c.updated = c.created = Date.now(); c.rows.forEach((r) => (r.id = uid())); S.schemes.push(c); save(true); toast("Duplicated"); location.hash = "#/scheme/" + c.id; };
-    $("#share").onclick = () => shareText(subjectLabel(s) + " – " + gradeLabel(s.grade) + " – Term " + s.term + " " + s.year + "\n\n" + s.rows.map((r, i) => "Week " + (i + 1) + " (" + (r.weekEnding ? fmt(r.weekEnding) : "") + "): " + r.topic + "\n" + r.content + "\n" + r.objectives).join("\n\n") + "\n\n— made with Noma");
+    $("#share").onclick = () => shareText(subjectLabel(s) + " – " + gradeLabel(s.grade) + " – Term " + s.term + " " + s.year + "\n\n" + s.rows.map((r, i) => (r.lesson ? "Week " + r.week + ", Lesson " + r.lesson + (r.date ? " (" + dayShort(r.date) + " " + fmt(r.date) + ")" : "") : "Week " + (i + 1) + " (" + (r.weekEnding ? fmt(r.weekEnding) : "") + ")") + ": " + r.topic + "\n" + r.content + "\n" + r.objectives + "\nS.O.M: " + String(r.refs || "").split("\n")[0]).join("\n\n") + "\n\n— made with Noma");
     $("#delS").onclick = () => { if (!confirm("Delete this whole scheme?")) return; S.schemes = S.schemes.filter((x) => x.id !== s.id); save(true); location.hash = "#/schemes"; };
   });
 
@@ -795,6 +950,34 @@
       item("#/about", "ℹ️", "About Noma", "Free for every teacher") + "</div></div>";
   });
 
+  // Import a timetable file (.json) such as {periods:[{start,end,break?}], subjects:{abbr:name}, timetable:{Monday:[...]}}
+  function importTimetable(o) {
+    const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+    if (!o || typeof o !== "object" || !o.timetable || typeof o.timetable !== "object") throw new Error("This file has no timetable in it.");
+    const names = o.subjects && typeof o.subjects === "object" ? o.subjects : {};
+    let periods = Array.isArray(o.periods) ? o.periods.filter((p) => p && p.start) : [];
+    if (!periods.length && Array.isArray(o.teaching_periods)) periods = o.teaching_periods.map((x) => { const [a, b] = String(x).split("-"); return { start: a, end: b }; });
+    if (!periods.length) { const n = Math.max(...days.map((d) => (o.timetable[d] || []).length)); periods = Array.from({ length: n }, (_, i) => ({ start: "Period " + (i + 1), end: "" })); }
+    const label = (p) => String(p.start) + (p.end ? "–" + p.end : "") + (p.break ? " " + p.break : "");
+    const cells = {};
+    days.forEach((d, j) => {
+      const list = Array.isArray(o.timetable[d]) ? o.timetable[d] : []; let k = 0;
+      periods.forEach((p, i) => {
+        if (p.break) { cells[j + "-" + i] = String(p.break).slice(0, 40); return; }
+        const ab = list[k++]; if (ab) cells[j + "-" + i] = String(names[ab] || ab).slice(0, 40);
+      });
+    });
+    S.timetable = { periods: periods.map(label), cells };
+    const pr = S.profile, notes = [];
+    if (o.school && !pr.school) { pr.school = String(o.school).slice(0, 80); notes.push("school"); }
+    if (o.teacher && !pr.name) { const m = String(o.teacher).match(/^(Mr|Mrs|Ms|Miss|Dr|Sr)\.?\s+(.*)$/i); if (m) { pr.title = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(); pr.name = m[2]; } else pr.name = String(o.teacher); notes.push("teacher"); }
+    const cm = String(o.class || "").match(/(\d)\s*([A-Za-z]*)/);
+    if (cm) { pr.grade = cm[1]; pr.className = (cm[1] + cm[2]).trim(); notes.push("class"); }
+    const lang = Object.values(names).concat(Object.keys(names)).map((n) => String(n).toLowerCase()).map((n) => D.LANGUAGES.find((l) => l.toLowerCase().replace(/^(isi|chi|tshi|xi|i|se)/, "").startsWith(n.replace(/^(isi|chi|tshi|xi|i|se)/, "").slice(0, 4)) && n.length >= 4)).find(Boolean);
+    if (lang && ttSubject(lang) === "Indigenous Language") pr.language = lang;
+    return notes;
+  }
+
   route("/timetable", (v) => {
     const tt = S.timetable; const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
     const sheet = () => pdfSheet("Class timetable", slug("Timetable " + classLabel()) + ".pdf", () => P.table({
@@ -805,7 +988,11 @@
       didParseCell: (d) => { if (d.section === "body" && /break|lunch/i.test(String(d.row.raw[0]) + " " + String(d.cell.raw))) { d.cell.styles.fillColor = [255, 244, 207]; d.cell.styles.fontStyle = "bold"; } }
     }));
     chrome("Timetable", { back: "#/more", tab: "more", actions: [{ label: "📄 PDF", fn: sheet }] });
-    v.innerHTML = '<p class="small muted">Tap a cell to type a learning area. Edit the times in the first column.</p><div class="card tt-wrap"><table class="tt"><thead><tr><th style="min-width:92px">Time</th>' + days.map((d) => "<th>" + d.slice(0, 3) + "</th>").join("") + "</tr></thead><tbody>" +
+    const sums = D.SUBJECTS.map((x) => [x, ttSlots(x).length]).filter((x) => x[1]);
+    v.innerHTML = '<div class="card"><h2>Lessons per week</h2><p class="small muted" style="margin-top:0">Noma plans this many lessons a week in each scheme and gives every lesson its day and time. Short names such as Maths, Eng, Nde, S.S, S.T and P.E are understood.</p>' +
+      '<div class="tt-sum">' + (sums.length ? sums.map(([x, n]) => '<span class="badge">' + subjIcon(x) + " " + esc(x) + ": " + n + "</span>").join("") : '<span class="small muted">No learning areas in the timetable yet.</span>') + "</div>" +
+      '<div class="btns"><label class="btn ghost" style="margin:0">📥 Import timetable file<input type="file" id="ttf" accept=".json,application/json,text/plain" hidden></label></div></div>' +
+      '<p class="small muted">Tap a cell to type a learning area. Edit the times in the first column.</p><div class="card tt-wrap"><table class="tt"><thead><tr><th style="min-width:92px">Time</th>' + days.map((d) => "<th>" + d.slice(0, 3) + "</th>").join("") + "</tr></thead><tbody>" +
       tt.periods.map((p, i) => '<tr><td><input data-p="' + i + '" value="' + esc(p) + '"></td>' + days.map((d, j) => '<td><input data-c="' + j + "-" + i + '" value="' + esc(tt.cells[j + "-" + i] || "") + '" list="subjList"></td>').join("") + "</tr>").join("") +
       '</tbody></table><datalist id="subjList">' + D.SUBJECTS.concat(["Break", "Lunch", "Assembly", "Sports", "Clubs", "Library", "Guidance & Counselling"]).map((s) => '<option value="' + esc(s) + '">').join("") + "</datalist></div>" +
       '<div class="btns"><button class="btn ghost" id="addP">+ Add period</button><button class="btn ghost" id="rmP">− Remove last</button></div><button class="btn block gold" id="pdfT" style="margin-top:8px">📄 Share / save PDF</button>';
@@ -813,12 +1000,25 @@
     $("#addP").onclick = () => { tt.periods.push(""); save(true); render(); };
     $("#rmP").onclick = () => { if (tt.periods.length > 1 && confirm("Remove the last period?")) { tt.periods.pop(); save(true); render(); } };
     $("#pdfT").onclick = sheet;
+    $("#ttf").onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const had = Object.keys(S.timetable.cells || {}).length;
+          if (had && !confirm("Replace your current timetable with the one in this file?")) return;
+          const notes = importTimetable(JSON.parse(rd.result)); save(true); render();
+          toast("Timetable imported ✓" + (notes.length ? " (also set " + notes.join(", ") + ")" : ""));
+        } catch (err) { toast("Could not read that file: " + (err.message || "not a timetable")); }
+      };
+      rd.readAsText(f);
+    };
   });
 
   route("/topics", (v) => {
     chrome("Syllabus Topics", { back: "#/more", tab: "more" });
     v.innerHTML = '<div class="card"><div class="fields2"><div><label>Grade</label><select id="g">' + gradeOptions(S.profile.grade) + '</select></div><div><label>Learning area</label><select id="s">' + subjectOptions("Mathematics") + "</select></div></div></div>" +
-      '<div class="card"><div class="spread"><h2>Syllabus topics</h2><span class="badge" id="src"></span></div><p class="small muted" style="margin-top:0">Noma spreads these across the year in order: first third in Term 1, second in Term 2, last in Term 3.</p><div id="bi" class="small"></div></div>' +
+      '<div class="card"><div class="spread"><h2>Syllabus topics</h2><span class="badge" id="src"></span></div><p class="small muted" style="margin-top:0">Noma spreads these across the year in syllabus order, about a third in each term.</p><div id="bi" class="small"></div></div>' +
       '<div class="card"><h2>My Topic Bank</h2><p class="small muted" style="margin-top:0">To use your own topics, type one per line as <i>Topic: sub-topic; sub-topic</i>. When this box has topics, Noma uses them instead of the built-in ones for this grade and learning area.</p>' +
       '<textarea id="tx" rows="9" placeholder="Fractions: Halves; Quarters; Equivalent fractions&#10;Measures: Length; Mass"></textarea>' +
       '<div class="btns"><button class="btn" id="sv">Save my topics</button><button class="btn ghost" id="cp">Copy built-in to edit</button></div></div>';
@@ -826,9 +1026,17 @@
     const toText = (arr) => arr.map(([t, subs]) => t + (subs && subs.length ? ": " + subs.join("; ") : "")).join("\n");
     const load = () => {
       $("#tx").value = toText(S.customTopics[k()] || []);
+      const su = sylUnits($("#s").value, $("#g").value);
+      $("#src").textContent = S.customTopics[k()] ? "Using My Topic Bank" : su ? "Official syllabus 2024–2030" : "Suggested topics";
+      if (su) {
+        $("#bi").innerHTML = '<p class="muted" style="margin-top:0">From the ' + esc(SYL[canon($("#s").value)].title) + ". Each sub-topic shows its syllabus page and objectives.</p>" + [1, 2, 3].map((t) => {
+          let lastT = "";
+          return '<div class="term-h">Term ' + t + "</div>" + unitsForTerm(su, t, $("#s").value).map((u) => { const h = u.t !== lastT ? "<div class='topic-t'>" + esc(u.t) + "</div>" : ""; lastT = u.t; return h + "<details class='topic'><summary><b>" + esc(u.s) + "</b> <span class='pg'>" + esc(pageText(u.p)) + "</span> <span class='muted'>· " + u.o.length + " objective" + (u.o.length > 1 ? "s" : "") + "</span></summary><ol class='small'>" + u.o.map((o) => "<li>" + esc(o) + "</li>").join("") + "</ol></details>"; }).join("");
+        }).join("");
+        return;
+      }
       const b = D.topicsFor($("#s").value, $("#g").value);
       const per = Math.ceil(b.length / 3);
-      $("#src").textContent = S.customTopics[k()] ? "Using My Topic Bank" : "MoPSE syllabus";
       $("#bi").innerHTML = b.length ? b.map(([t, subs], i) => (i % per === 0 ? '<div class="term-h">Term ' + (Math.floor(i / per) + 1) + "</div>" : "") + "<div class='topic'><b>" + esc(t) + "</b><div class='muted'>" + esc(subs.join(" · ")) + "</div></div>").join("") : "<span class='muted'>None for this combination.</span>";
     };
     $("#g").onchange = load; $("#s").onchange = load; load();
@@ -889,8 +1097,8 @@
     chrome("About Noma", { back: "#/more", tab: "more" });
     v.innerHTML = '<div class="hero"><div class="greet">Noma</div><div class="sub">Helping Zimbabwean teachers work smart. Free forever — no adverts, no account, no data bundles needed.</div></div>' +
       '<div class="card stack small"><p><b>What Noma does</b><br>Generates schemes of work and lesson plans in the official MoPSE formats, and keeps your class register, mark book, term reports with positions and timetable — all shareable as professional PDFs.</p>' +
-      '<p><b>Curriculum</b><br>Learning areas follow the Heritage-Based Curriculum 2024–2030: Indigenous Language, English Language, Mathematics, Science and Technology, Social Science, and Physical Education and Arts. Topics come from the Ministry of Primary and Secondary Education syllabuses and teacher\'s guides (scope and sequence charts) for ECD A to Grade 7. Always check against the syllabus copy at your school, and use My Topic Bank for any changes.</p>' +
-      '<p><b>Privacy</b><br>Everything is stored only on this phone. Use Backup &amp; Restore to keep a copy.</p><p class="muted">Version 2 · Open source (MIT) · PDFs made with jsPDF · Made for Zimbabwean teachers 🇿🇼</p></div>';
+      '<p><b>Curriculum</b><br>Learning areas follow the Heritage-Based Curriculum 2024–2030: Indigenous Language, English Language, Mathematics, Science and Technology, Social Science, and Physical Education and Arts. For Grades 3–7, Mathematics, Indigenous Language, Social Science and PE and Arts lessons come straight from the competency matrices of the revised MoPSE junior syllabi (2024–2030), with each lesson\'s three objectives and the syllabus page number. Other learning areas and grades use suggested topics; fill in their page numbers or use My Topic Bank. Always check against the syllabus copy at your school.</p>' +
+      '<p><b>Privacy</b><br>Everything is stored only on this phone. Use Backup &amp; Restore to keep a copy.</p><p class="muted">Version 3 · Open source (MIT) · PDFs made with jsPDF · Made for Zimbabwean teachers 🇿🇼</p></div>';
   });
 
   render();
